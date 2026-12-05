@@ -169,7 +169,7 @@ let provider = SecurityHeadersServiceProvider::new()
 
 A header a response already carries wins, as with the framework's `SecurityHeaders`: a route that sets its own `Content-Security-Policy` or `Cache-Control` keeps it.
 
-`Permissions-Policy` lists only features Chromium knows: it logs an unknown name as an error in every page's console. Not sent on purpose: `Cross-Origin-Embedder-Policy` (it blocks every image from another origin and only pays off for cross-origin isolation) and `X-DNS-Prefetch-Control` (not a standard).
+`Permissions-Policy` lists only features Chromium knows on every platform: it logs an unknown name as an error in every page's console (`bluetooth` and `web-share` are unknown on Linux). Not sent on purpose: `Cross-Origin-Embedder-Policy` (it blocks every image from another origin and only pays off for cross-origin isolation) and `X-DNS-Prefetch-Control` (not a standard).
 
 ## The routes
 

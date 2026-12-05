@@ -169,7 +169,7 @@ let provider = SecurityHeadersServiceProvider::new()
 
 Ein Header, den die Antwort schon trägt, gewinnt, wie beim `SecurityHeaders` des Frameworks: Eine Route, die ihre eigene `Content-Security-Policy` oder ihr eigenes `Cache-Control` setzt, behält sie.
 
-`Permissions-Policy` nennt nur Funktionen, die Chromium kennt: Einen unbekannten Namen meldet es auf jeder Seite als Fehler in der Konsole. Bewusst nicht gesendet:
+`Permissions-Policy` nennt nur Funktionen, die Chromium auf jeder Plattform kennt: Einen unbekannten Namen meldet es auf jeder Seite als Fehler in der Konsole (`bluetooth` und `web-share` kennt es unter Linux nicht). Bewusst nicht gesendet:
 - `Cross-Origin-Embedder-Policy`: blockiert jedes Bild eines anderen Origins und lohnt sich nur für Cross-Origin-Isolation.
 - `X-DNS-Prefetch-Control`: kein Standard.
 

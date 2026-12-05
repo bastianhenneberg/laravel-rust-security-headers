@@ -77,7 +77,8 @@ impl CrossOriginResourcePolicy {
 
 /// A browser feature `Permissions-Policy` decides about.
 ///
-/// Only features Chromium knows are listed: it reports an unknown name as an error in every page's console.
+/// Only features Chromium knows on every platform are listed: it reports an unknown name as an error in every page's
+/// console. That leaves out `bluetooth` and `web-share`, which Chromium on Linux doesn't know.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum Feature {
@@ -85,8 +86,6 @@ pub enum Feature {
     Accelerometer,
     /// `autoplay`
     Autoplay,
-    /// `bluetooth`
-    Bluetooth,
     /// `camera`
     Camera,
     /// `clipboard-read`
@@ -129,8 +128,6 @@ pub enum Feature {
     Serial,
     /// `usb`
     Usb,
-    /// `web-share`
-    WebShare,
     /// `xr-spatial-tracking`
     XrSpatialTracking,
 }
@@ -140,7 +137,6 @@ impl Feature {
         match self {
             Self::Accelerometer => "accelerometer",
             Self::Autoplay => "autoplay",
-            Self::Bluetooth => "bluetooth",
             Self::Camera => "camera",
             Self::ClipboardRead => "clipboard-read",
             Self::ClipboardWrite => "clipboard-write",
@@ -162,7 +158,6 @@ impl Feature {
             Self::ScreenWakeLock => "screen-wake-lock",
             Self::Serial => "serial",
             Self::Usb => "usb",
-            Self::WebShare => "web-share",
             Self::XrSpatialTracking => "xr-spatial-tracking",
         }
     }
@@ -204,7 +199,6 @@ impl PermissionsPolicy {
         let features = [
             Feature::Accelerometer,
             Feature::Autoplay,
-            Feature::Bluetooth,
             Feature::Camera,
             Feature::ClipboardRead,
             Feature::ClipboardWrite,
@@ -226,7 +220,6 @@ impl PermissionsPolicy {
             Feature::ScreenWakeLock,
             Feature::Serial,
             Feature::Usb,
-            Feature::WebShare,
             Feature::XrSpatialTracking,
         ];
 
@@ -277,7 +270,7 @@ mod tests {
     fn the_strict_permissions_policy_keeps_what_the_own_pages_use() {
         let value = PermissionsPolicy::strict().value();
 
-        assert!(value.starts_with("accelerometer=(), autoplay=(), bluetooth=(), camera=()"));
+        assert!(value.starts_with("accelerometer=(), autoplay=(), camera=()"));
         assert!(value.contains("clipboard-read=(), clipboard-write=(self)"));
         assert!(value.contains("publickey-credentials-get=(self)"));
         assert!(value.ends_with("xr-spatial-tracking=()"));
