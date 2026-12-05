@@ -140,7 +140,7 @@ let policy = ContentSecurityPolicy::strict()
 
 ### Solange Vites Dev-Server läuft
 
-Im Debug-Modus kommen, solange `public/hot` existiert, Vites Origin und sein WebSocket-Origin zu `connect-src`, `img-src` und `font-src` dazu. Skripte brauchen nichts: Das Einstiegsskript des Dev-Servers trägt den Nonce, und `'strict-dynamic'` vertraut dem, was es lädt.
+Im Debug-Modus kommt, solange `public/hot` existiert, Vites Origin zu `img-src`, `font-src` und `connect-src` dazu, sein WebSocket-Origin zu `connect-src`. Skripte brauchen nichts: Das Einstiegsskript des Dev-Servers trägt den Nonce, und `'strict-dynamic'` vertraut dem, was es lädt.
 
 ## Verstöße melden
 

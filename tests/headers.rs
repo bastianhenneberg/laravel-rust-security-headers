@@ -336,13 +336,10 @@ async fn vites_dev_server_may_connect_while_it_runs() {
     let policy = policy_of(&app.get("/page").await);
 
     assert!(
-        policy.contains("img-src 'self' data: http://localhost:5173 ws://localhost:5173;"),
+        policy.contains("img-src 'self' data: http://localhost:5173;"),
         "{policy}"
     );
-    assert!(
-        policy.contains("font-src 'self' http://localhost:5173 ws://localhost:5173;"),
-        "{policy}"
-    );
+    assert!(policy.contains("font-src 'self' http://localhost:5173;"), "{policy}");
     assert!(
         policy.contains("connect-src 'self' http://localhost:5173 ws://localhost:5173;"),
         "{policy}"

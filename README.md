@@ -140,7 +140,7 @@ let policy = ContentSecurityPolicy::strict()
 
 ### While Vite's dev server runs
 
-In debug mode, while `public/hot` exists, Vite's origin and its WebSocket origin join `connect-src`, `img-src` and `font-src`. Scripts need nothing: the dev server's entry script carries the nonce, and `'strict-dynamic'` trusts what it loads.
+In debug mode, while `public/hot` exists, Vite's origin joins `img-src`, `font-src` and `connect-src`, and its WebSocket origin `connect-src`. Scripts need nothing: the dev server's entry script carries the nonce, and `'strict-dynamic'` trusts what it loads.
 
 ## Reporting violations
 

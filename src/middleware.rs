@@ -168,9 +168,10 @@ fn content_security_policy(
     let mut value = match vite_origin {
         Some(origin) => policy
             .with_sources(
-                &[Directive::ConnectSrc, Directive::ImgSrc, Directive::FontSrc],
-                &[Source::host(origin), Source::host(websocket_origin(origin))],
+                &[Directive::ImgSrc, Directive::FontSrc, Directive::ConnectSrc],
+                &[Source::host(origin)],
             )
+            .with_sources(&[Directive::ConnectSrc], &[Source::host(websocket_origin(origin))])
             .render(nonce),
         None => policy.render(nonce),
     };
