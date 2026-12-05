@@ -167,7 +167,7 @@ let provider = SecurityHeadersServiceProvider::new()
     .cross_origin_resource_policy(CrossOriginResourcePolicy::SameSite);
 ```
 
-Ein Header, den die Antwort schon trägt, gewinnt, wie beim `SecurityHeaders` des Frameworks: Eine Route, die ihre eigene `Content-Security-Policy` oder ihr eigenes `Cache-Control` setzt, behält sie.
+Ein Header, den die Antwort schon trägt, gewinnt, wie beim `SecurityHeaders` des Frameworks: Eine Route, die ihre eigene `Content-Security-Policy` oder ihr eigenes `Cache-Control` setzt, behält sie. Beide Policy-Header zählen als eigene der Route: Sendet eine Route nur eine `Content-Security-Policy-Report-Only`, um eine neue Policy zu erproben, bekommt sie von diesem Paket keine erzwungene. Damit sie solange geschützt bleibt, setzt sie die erzwungene Policy ebenfalls selbst.
 
 `Permissions-Policy` nennt nur Funktionen, die Chromium auf jeder Plattform kennt: Einen unbekannten Namen meldet es auf jeder Seite als Fehler in der Konsole (`bluetooth` und `web-share` kennt es unter Linux nicht). Bewusst nicht gesendet:
 - `Cross-Origin-Embedder-Policy`: blockiert jedes Bild eines anderen Origins und lohnt sich nur für Cross-Origin-Isolation.
