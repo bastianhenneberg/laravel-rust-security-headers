@@ -16,17 +16,30 @@ const REPORTING_API: &str = r#"[{"type": "csp-violation", "url": "http://localho
 
 #[laravel::test(app = create)]
 async fn the_policy_names_where_to_report(app: Application) {
-    let response = app.get("/page").await;
+    let response = app.get("/page").header("x-forwarded-proto", "https").await;
 
     let policy = response.header("content-security-policy").expect("a policy");
     assert!(
-        policy.ends_with("; report-uri http://localhost/api/csp-reports; report-to csp-endpoint"),
+        policy.ends_with("; report-uri https://localhost/api/csp-reports; report-to csp-endpoint"),
         "{policy}"
     );
     response.assert_header(
         "reporting-endpoints",
-        "csp-endpoint=\"http://localhost/api/csp-reports\"",
+        "csp-endpoint=\"https://localhost/api/csp-reports\"",
     );
+}
+
+// Chromium delivers to `report-to` only over HTTPS and then ignores `report-uri`.
+#[laravel::test(app = create)]
+async fn over_http_only_report_uri_is_named(app: Application) {
+    let response = app.get("/page").await;
+
+    let policy = response.header("content-security-policy").expect("a policy");
+    assert!(
+        policy.ends_with("; report-uri http://localhost/api/csp-reports"),
+        "{policy}"
+    );
+    response.assert_header_missing("reporting-endpoints");
 }
 
 #[laravel::test(app = create)]

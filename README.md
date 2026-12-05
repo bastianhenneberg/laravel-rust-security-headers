@@ -150,7 +150,7 @@ use laravel_rust_security_headers::SecurityHeadersServiceProvider;
 let provider = SecurityHeadersServiceProvider::new().report_violations();
 ```
 
-The policy then names `POST /csp-reports` in the `api` group (`report-uri` and, through `Reporting-Endpoints`, `report-to`). The handler takes both report formats, logs each violation as a `tracing` warning and answers `204`. It reads at most 16 KB a report and 60 reports a minute per client. A path may hold a secret, like the token of a password reset link, so the log keeps only the first path segment of the page (`/reset-password/…`) and only the origin of a blocked URL.
+The policy then names `POST /csp-reports` in the `api` group: as `report-uri`, and on HTTPS also through `Reporting-Endpoints` as `report-to`. Chromium delivers to `report-to` only over HTTPS and then ignores `report-uri`, so over plain HTTP the policy names only `report-uri`. The handler takes both report formats, logs each violation as a `tracing` warning and answers `204`. It reads at most 16 KB a report and 60 reports a minute per client. A path may hold a secret, like the token of a password reset link, so the log keeps only the first path segment of the page (`/reset-password/…`) and only the origin of a blocked URL.
 
 ## The other headers
 
@@ -200,6 +200,7 @@ In code, `config.section_mut::<SecurityHeadersConfig>()` in `with_config` change
 ## Limitations
 
 - The health route (`routing.health(..)`) runs outside the middleware and carries no headers; it serves no HTML.
+- Outside the `local` environment, the framework answers a request for an unknown host with `400` before the middleware runs; that answer carries only the framework's own headers.
 - A library that inserts `<style>` or `<script>` elements without a nonce is blocked until it is handed the nonce or allowed by a hash.
 - The framework's own `SecurityHeaders` keeps sending `X-Content-Type-Options`; this package doesn't replace it.
 

@@ -114,7 +114,7 @@ impl Middleware for AddSecurityHeaders {
         {
             response_headers.insert(policy_header, HeaderValue::try_from(policy)?);
         }
-        if let Some(url) = report_url {
+        if is_secure && let Some(url) = report_url {
             keep_or_set(
                 response_headers,
                 HeaderName::from_static("reporting-endpoints"),
@@ -181,8 +181,12 @@ fn content_security_policy(
     if let Some(url) = report_url {
         value.push_str("; report-uri ");
         value.push_str(url);
-        value.push_str("; report-to ");
-        value.push_str(REPORT_GROUP);
+        // Chromium delivers to `report-to` only over HTTPS and then ignores `report-uri`: over HTTP it would report
+        // nothing.
+        if is_secure {
+            value.push_str("; report-to ");
+            value.push_str(REPORT_GROUP);
+        }
     }
     value
 }

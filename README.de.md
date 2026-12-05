@@ -150,7 +150,7 @@ use laravel_rust_security_headers::SecurityHeadersServiceProvider;
 let provider = SecurityHeadersServiceProvider::new().report_violations();
 ```
 
-Die Policy nennt dann `POST /csp-reports` in der `api`-Gruppe (`report-uri` und, über `Reporting-Endpoints`, `report-to`). Der Handler nimmt beide Berichtsformate an, schreibt jeden Verstoß als `tracing`-Warnung ins Log und antwortet mit `204`. Er liest höchstens 16 KB je Bericht und 60 Berichte je Minute und Client. Ein Pfad kann ein Geheimnis tragen, etwa das Token eines Links zum Zurücksetzen des Passworts. Deshalb behält das Log von der Seite nur den ersten Pfadabschnitt (`/reset-password/…`) und von einer blockierten URL nur den Origin.
+Die Policy nennt dann `POST /csp-reports` in der `api`-Gruppe: als `report-uri` und über HTTPS zusätzlich über `Reporting-Endpoints` als `report-to`. Chromium liefert an `report-to` nur über HTTPS und übergeht dann `report-uri`, deshalb nennt die Policy über reines HTTP nur `report-uri`. Der Handler nimmt beide Berichtsformate an, schreibt jeden Verstoß als `tracing`-Warnung ins Log und antwortet mit `204`. Er liest höchstens 16 KB je Bericht und 60 Berichte je Minute und Client. Ein Pfad kann ein Geheimnis tragen, etwa das Token eines Links zum Zurücksetzen des Passworts. Deshalb behält das Log von der Seite nur den ersten Pfadabschnitt (`/reset-password/…`) und von einer blockierten URL nur den Origin.
 
 ## Die übrigen Header
 
@@ -202,6 +202,7 @@ Im Code ändert `config.section_mut::<SecurityHeadersConfig>()` in `with_config`
 ## Grenzen
 
 - Die Health-Route (`routing.health(..)`) läuft außerhalb der Middleware und trägt keine Header. Sie liefert kein HTML.
+- Außerhalb der Umgebung `local` beantwortet das Framework eine Anfrage an einen unbekannten Host mit `400`, bevor die Middleware läuft. Diese Antwort trägt nur die Header des Frameworks.
 - Eine Bibliothek, die `<style>`- oder `<script>`-Elemente ohne Nonce einfügt, bleibt blockiert, bis sie den Nonce bekommt oder per Hash erlaubt ist.
 - Das `SecurityHeaders` des Frameworks sendet weiter `X-Content-Type-Options`. Dieses Paket ersetzt es nicht.
 

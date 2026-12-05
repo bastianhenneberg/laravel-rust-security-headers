@@ -109,6 +109,9 @@ fn origin(url: &str) -> &str {
 
 /// `https://example.com/reset-password/…` of `https://example.com/reset-password/secret?x`.
 fn first_segment(url: &str) -> String {
+    if url.is_empty() {
+        return String::new();
+    }
     let origin = origin(url);
     let path = url[origin.len()..].split(['?', '#']).next().unwrap_or_default();
     let mut segments = path.trim_start_matches('/').splitn(2, '/');
@@ -153,7 +156,7 @@ mod tests {
         );
         assert_eq!(first_segment("https://example.com/#x"), "https://example.com/");
         assert_eq!(first_segment("https://example.com"), "https://example.com/");
-        assert_eq!(first_segment(""), "/");
+        assert_eq!(first_segment(""), "");
     }
 
     #[test]
