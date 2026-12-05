@@ -96,8 +96,8 @@ impl SecurityHeadersServiceProvider {
     }
 
     /// Have browsers report every violation of the Content Security Policy to `POST /csp-reports` in the `api`
-    /// group, which logs it (see [`reports::store`]). The address takes at most 16 KB per report and 60 reports a
-    /// minute per client.
+    /// group, under its prefix (`/api/csp-reports` by default), which logs it (see [`reports::store`]). The address
+    /// takes at most 16 KB per report and 60 reports a minute per client.
     #[must_use]
     pub fn report_violations(mut self) -> Self {
         self.report_violations = true;

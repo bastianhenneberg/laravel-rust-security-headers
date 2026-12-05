@@ -150,7 +150,7 @@ use laravel_rust_security_headers::SecurityHeadersServiceProvider;
 let provider = SecurityHeadersServiceProvider::new().report_violations();
 ```
 
-Die Policy nennt dann `POST /csp-reports` in der `api`-Gruppe: als `report-uri` und über HTTPS zusätzlich über `Reporting-Endpoints` als `report-to`. Chromium liefert an `report-to` nur über HTTPS und übergeht dann `report-uri`, deshalb nennt die Policy über reines HTTP nur `report-uri`. Der Handler nimmt beide Berichtsformate an, schreibt jeden Verstoß als `tracing`-Warnung ins Log und antwortet mit `204`. Er liest höchstens 16 KB je Bericht und 60 Berichte je Minute und Client. Ein Pfad kann ein Geheimnis tragen, etwa das Token eines Links zum Zurücksetzen des Passworts. Deshalb behält das Log von der Seite nur den ersten Pfadabschnitt (`/reset-password/…`) und von einer blockierten URL nur den Origin.
+Die Policy nennt dann `POST /csp-reports` in der `api`-Gruppe, unter deren Präfix (Standard: `/api/csp-reports`): als `report-uri` und über HTTPS zusätzlich über `Reporting-Endpoints` als `report-to`. Chromium liefert an `report-to` nur über HTTPS und übergeht dann `report-uri`, deshalb nennt die Policy über reines HTTP nur `report-uri`. Der Handler nimmt beide Berichtsformate an, schreibt jeden Verstoß als `tracing`-Warnung ins Log und antwortet mit `204`. Er liest höchstens 16 KB je Bericht und 60 Berichte je Minute und Client. Ein Pfad kann ein Geheimnis tragen, etwa das Token eines Links zum Zurücksetzen des Passworts. Deshalb behält das Log von der Seite nur den ersten Pfadabschnitt (`/reset-password/…`) und von einer blockierten URL nur den Origin.
 
 ## Die übrigen Header
 
@@ -177,7 +177,7 @@ Ein Header, den die Antwort schon trägt, gewinnt, wie beim `SecurityHeaders` de
 
 | Methode | Pfad | Wann |
 | --- | --- | --- |
-| `POST` | `/csp-reports` in der `api`-Gruppe | mit `report_violations()` |
+| `POST` | `/csp-reports` in der `api`-Gruppe, mit dem Standard-Präfix also `/api/csp-reports` | mit `report_violations()` |
 
 ## Ohne Inertia
 

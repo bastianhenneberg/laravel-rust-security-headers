@@ -150,7 +150,7 @@ use laravel_rust_security_headers::SecurityHeadersServiceProvider;
 let provider = SecurityHeadersServiceProvider::new().report_violations();
 ```
 
-The policy then names `POST /csp-reports` in the `api` group: as `report-uri`, and on HTTPS also through `Reporting-Endpoints` as `report-to`. Chromium delivers to `report-to` only over HTTPS and then ignores `report-uri`, so over plain HTTP the policy names only `report-uri`. The handler takes both report formats, logs each violation as a `tracing` warning and answers `204`. It reads at most 16 KB a report and 60 reports a minute per client. A path may hold a secret, like the token of a password reset link, so the log keeps only the first path segment of the page (`/reset-password/…`) and only the origin of a blocked URL.
+The policy then names `POST /csp-reports` in the `api` group, under its prefix (`/api/csp-reports` by default): as `report-uri`, and on HTTPS also through `Reporting-Endpoints` as `report-to`. Chromium delivers to `report-to` only over HTTPS and then ignores `report-uri`, so over plain HTTP the policy names only `report-uri`. The handler takes both report formats, logs each violation as a `tracing` warning and answers `204`. It reads at most 16 KB a report and 60 reports a minute per client. A path may hold a secret, like the token of a password reset link, so the log keeps only the first path segment of the page (`/reset-password/…`) and only the origin of a blocked URL.
 
 ## The other headers
 
@@ -175,7 +175,7 @@ A header a response already carries wins, as with the framework's `SecurityHeade
 
 | Method | Path | When |
 | --- | --- | --- |
-| `POST` | `/csp-reports` in the `api` group | with `report_violations()` |
+| `POST` | `/csp-reports` in the `api` group, so `/api/csp-reports` with the default prefix | with `report_violations()` |
 
 ## Without Inertia
 

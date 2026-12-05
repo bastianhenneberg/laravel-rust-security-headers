@@ -18,5 +18,5 @@ comes from there.
 - `ContentSecurityPolicy`, `Directive` and `Source`, without sources for `'unsafe-inline'` and `'unsafe-eval'`;
   hosts and hashes are checked at boot.
 - `NoStore`: `Cache-Control: no-store` on the `web` group.
-- `report_violations()`: `POST /csp-reports` logs the violations browsers report.
+- `report_violations()`: `POST /csp-reports` in the `api` group (`/api/csp-reports` by default) logs the violations browsers report.
 - `SecurityHeadersConfig`: `CSP_REPORT_ONLY`, `HSTS_MAX_AGE`, `HSTS_INCLUDE_SUBDOMAINS`, `HSTS_PRELOAD`.

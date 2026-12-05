@@ -8,8 +8,8 @@ const MOST_REPORTS: usize = 20;
 /// The most characters of a reported value that go into the log.
 const LONGEST_VALUE: usize = 200;
 
-/// `POST /csp-reports`: logs each violation a browser reports, as a `tracing` warning with the target
-/// `laravel_rust_security_headers::reports`, and answers `204`.
+/// `POST /csp-reports` in the `api` group (`/api/csp-reports` by default): logs each violation a browser reports,
+/// as a `tracing` warning with the target `laravel_rust_security_headers::reports`, and answers `204`.
 ///
 /// Takes both report formats: `application/csp-report` from `report-uri` (Firefox, Safari) and
 /// `application/reports+json` from the Reporting API's `report-to` (Chromium). A path may hold a secret, like the
