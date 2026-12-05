@@ -1,0 +1,229 @@
+//! The two middleware the provider adds: the headers on every response, and `no-store` on the `web` group's.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use laravel::http::header::HeaderName;
+use laravel::http::{HeaderMap, HeaderValue, Middleware, Next, Request, Response, header};
+use laravel::view;
+
+use crate::config::SecurityHeadersConfig;
+use crate::headers::{CrossOriginOpenerPolicy, CrossOriginResourcePolicy, PermissionsPolicy, ReferrerPolicy};
+use crate::policy::{ContentSecurityPolicy, Directive, Source};
+use crate::reports;
+
+/// The name `report-to` points at, defined in the `Reporting-Endpoints` header.
+const REPORT_GROUP: &str = "csp-endpoint";
+
+/// Adds the security headers to every response, and gives every request a fresh nonce that `csp_nonce()` returns
+/// in templates and that `vite(..)` writes on the tags it emits.
+///
+/// The [`SecurityHeadersServiceProvider`](crate::SecurityHeadersServiceProvider) appends it to the global
+/// middleware, so error pages and files from `public/` carry the headers too. A header the response already has
+/// wins, as with the framework's own `SecurityHeaders`. To take it out: `middleware.remove::<AddSecurityHeaders>()`.
+#[derive(Clone, Debug)]
+pub struct AddSecurityHeaders {
+    headers: Arc<Headers>,
+}
+
+#[derive(Debug)]
+struct Headers {
+    policy: ContentSecurityPolicy,
+    report_only: bool,
+    report_violations: bool,
+    strict_transport_security: Option<String>,
+    referrer_policy: ReferrerPolicy,
+    permissions_policy: String,
+    cross_origin_opener_policy: CrossOriginOpenerPolicy,
+    cross_origin_resource_policy: CrossOriginResourcePolicy,
+    frame_options: Option<&'static str>,
+    vite_hot_file: Option<PathBuf>,
+}
+
+pub(crate) struct Settings<'a> {
+    pub policy: &'a ContentSecurityPolicy,
+    pub config: &'a SecurityHeadersConfig,
+    pub report_violations: bool,
+    pub referrer_policy: ReferrerPolicy,
+    pub permissions_policy: &'a PermissionsPolicy,
+    pub cross_origin_opener_policy: CrossOriginOpenerPolicy,
+    pub cross_origin_resource_policy: CrossOriginResourcePolicy,
+    pub is_local: bool,
+    pub vite_hot_file: Option<PathBuf>,
+}
+
+impl AddSecurityHeaders {
+    pub(crate) fn new(settings: Settings<'_>) -> Self {
+        let frame_options = match settings.policy.sources(Directive::FrameAncestors) {
+            [Source::None] => Some("DENY"),
+            [Source::SelfOrigin] => Some("SAMEORIGIN"),
+            _ => None,
+        };
+
+        Self {
+            headers: Arc::new(Headers {
+                policy: settings.policy.clone(),
+                report_only: settings.config.csp_report_only,
+                report_violations: settings.report_violations,
+                strict_transport_security: (!settings.is_local).then(|| settings.config.strict_transport_security()),
+                referrer_policy: settings.referrer_policy,
+                permissions_policy: settings.permissions_policy.value(),
+                cross_origin_opener_policy: settings.cross_origin_opener_policy,
+                cross_origin_resource_policy: settings.cross_origin_resource_policy,
+                frame_options,
+                vite_hot_file: settings.vite_hot_file,
+            }),
+        }
+    }
+}
+
+impl Middleware for AddSecurityHeaders {
+    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+        let headers = &self.headers;
+        let nonce = laravel::str::random(32);
+        view::use_csp_nonce(&nonce);
+
+        let is_secure = request.is_secure();
+        let vite_origin = match &headers.vite_hot_file {
+            Some(hot_file) => vite_origin(hot_file).await,
+            None => None,
+        };
+        let report_url = if headers.report_violations {
+            Some(laravel::url::route(reports::store, ())?)
+        } else {
+            None
+        };
+
+        let mut response = next.run(request).await;
+        let response_headers = response.headers_mut();
+
+        let policy = content_security_policy(
+            &headers.policy,
+            &nonce,
+            is_secure,
+            vite_origin.as_deref(),
+            report_url.as_deref(),
+        );
+        let policy_header = if headers.report_only {
+            header::CONTENT_SECURITY_POLICY_REPORT_ONLY
+        } else {
+            header::CONTENT_SECURITY_POLICY
+        };
+        if !response_headers.contains_key(header::CONTENT_SECURITY_POLICY)
+            && !response_headers.contains_key(header::CONTENT_SECURITY_POLICY_REPORT_ONLY)
+        {
+            response_headers.insert(policy_header, HeaderValue::try_from(policy)?);
+        }
+        if let Some(url) = report_url {
+            keep_or_set(
+                response_headers,
+                HeaderName::from_static("reporting-endpoints"),
+                &format!("{REPORT_GROUP}=\"{url}\""),
+            )?;
+        }
+
+        if is_secure && let Some(value) = &headers.strict_transport_security {
+            keep_or_set(response_headers, header::STRICT_TRANSPORT_SECURITY, value)?;
+        }
+        keep_or_set(
+            response_headers,
+            header::REFERRER_POLICY,
+            headers.referrer_policy.value(),
+        )?;
+        keep_or_set(
+            response_headers,
+            HeaderName::from_static("permissions-policy"),
+            &headers.permissions_policy,
+        )?;
+        keep_or_set(
+            response_headers,
+            HeaderName::from_static("cross-origin-opener-policy"),
+            headers.cross_origin_opener_policy.value(),
+        )?;
+        keep_or_set(
+            response_headers,
+            HeaderName::from_static("cross-origin-resource-policy"),
+            headers.cross_origin_resource_policy.value(),
+        )?;
+        keep_or_set(
+            response_headers,
+            HeaderName::from_static("x-permitted-cross-domain-policies"),
+            "none",
+        )?;
+        if let Some(frame_options) = headers.frame_options {
+            keep_or_set(response_headers, header::X_FRAME_OPTIONS, frame_options)?;
+        }
+
+        Ok(response)
+    }
+}
+
+fn content_security_policy(
+    policy: &ContentSecurityPolicy,
+    nonce: &str,
+    is_secure: bool,
+    vite_origin: Option<&str>,
+    report_url: Option<&str>,
+) -> String {
+    let mut value = match vite_origin {
+        Some(origin) => policy
+            .with_sources(
+                &[Directive::ConnectSrc, Directive::ImgSrc, Directive::FontSrc],
+                &[Source::host(origin), Source::host(websocket_origin(origin))],
+            )
+            .render(nonce),
+        None => policy.render(nonce),
+    };
+    if is_secure {
+        value.push_str("; upgrade-insecure-requests");
+    }
+    if let Some(url) = report_url {
+        value.push_str("; report-uri ");
+        value.push_str(url);
+        value.push_str("; report-to ");
+        value.push_str(REPORT_GROUP);
+    }
+    value
+}
+
+/// The origin of Vite's dev server, from the hot file it writes while it runs. Only looked for in debug mode.
+async fn vite_origin(hot_file: &Path) -> Option<String> {
+    let origin = tokio::fs::read_to_string(hot_file).await.ok()?;
+    let origin = origin.trim().trim_end_matches('/');
+
+    Source::host(origin).check().is_ok().then(|| origin.to_owned())
+}
+
+fn websocket_origin(origin: &str) -> String {
+    match origin.split_once("://") {
+        Some(("https", rest)) => format!("wss://{rest}"),
+        Some((_, rest)) => format!("ws://{rest}"),
+        None => origin.to_owned(),
+    }
+}
+
+fn keep_or_set(headers: &mut HeaderMap, name: HeaderName, value: &str) -> laravel::Result<()> {
+    if !headers.contains_key(&name) {
+        headers.insert(name, HeaderValue::try_from(value)?);
+    }
+    Ok(())
+}
+
+/// Sends `Cache-Control: no-store` on every response of the `web` group that doesn't say otherwise.
+///
+/// Neither the browser nor a proxy then keeps a copy of a page with personal data or a secret shown once (OWASP
+/// ASVS 14.3.2). A response with its own `Cache-Control`, like an avatar's, keeps it.
+///
+/// The [`SecurityHeadersServiceProvider`](crate::SecurityHeadersServiceProvider) appends it to the `web` group. To
+/// take it out: `web.remove::<NoStore>()`.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NoStore;
+
+impl Middleware for NoStore {
+    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+        let mut response = next.run(request).await;
+        keep_or_set(response.headers_mut(), header::CACHE_CONTROL, "no-store")?;
+
+        Ok(response)
+    }
+}

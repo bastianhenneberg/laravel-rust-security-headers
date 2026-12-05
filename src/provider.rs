@@ -1,0 +1,153 @@
+//! The service provider: the one place an application chooses its headers.
+
+use laravel::config::{Config, Env};
+use laravel::container::{Container, Registrar};
+use laravel::foundation::ServiceProvider;
+use laravel::http::middleware::{LimitBody, Throttle};
+
+use crate::config::SecurityHeadersConfig;
+use crate::headers::{CrossOriginOpenerPolicy, CrossOriginResourcePolicy, PermissionsPolicy, ReferrerPolicy};
+use crate::middleware::{AddSecurityHeaders, NoStore, Settings};
+use crate::policy::ContentSecurityPolicy;
+use crate::reports;
+
+/// The largest report body the report address reads. A browser's report is about a kilobyte.
+const LARGEST_REPORT: usize = 16 * 1024;
+
+/// Adds the security headers to every response and `no-store` to the `web` group's.
+///
+/// ```
+/// use laravel_rust_security_headers::{ContentSecurityPolicy, Directive, SecurityHeadersServiceProvider, Source};
+///
+/// let provider = SecurityHeadersServiceProvider::new()
+///     .content_security_policy(
+///         ContentSecurityPolicy::strict().allow(Directive::ImgSrc, Source::host("https://avatars.example.com")),
+///     )
+///     .report_violations();
+/// ```
+///
+/// Without changes it sends [`ContentSecurityPolicy::strict`], [`ReferrerPolicy::StrictOriginWhenCrossOrigin`],
+/// [`PermissionsPolicy::strict`], `Cross-Origin-Opener-Policy: same-origin`,
+/// `Cross-Origin-Resource-Policy: same-origin`, `X-Permitted-Cross-Domain-Policies: none`, an `X-Frame-Options`
+/// that matches `frame-ancestors`, and `Strict-Transport-Security` on HTTPS outside the `local` environment.
+#[derive(Clone, Debug)]
+pub struct SecurityHeadersServiceProvider {
+    content_security_policy: ContentSecurityPolicy,
+    referrer_policy: ReferrerPolicy,
+    permissions_policy: PermissionsPolicy,
+    cross_origin_opener_policy: CrossOriginOpenerPolicy,
+    cross_origin_resource_policy: CrossOriginResourcePolicy,
+    report_violations: bool,
+}
+
+impl Default for SecurityHeadersServiceProvider {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl SecurityHeadersServiceProvider {
+    /// The provider with the strict defaults.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            content_security_policy: ContentSecurityPolicy::strict(),
+            referrer_policy: ReferrerPolicy::default(),
+            permissions_policy: PermissionsPolicy::strict(),
+            cross_origin_opener_policy: CrossOriginOpenerPolicy::default(),
+            cross_origin_resource_policy: CrossOriginResourcePolicy::default(),
+            report_violations: false,
+        }
+    }
+
+    /// Send `policy` as the Content Security Policy.
+    #[must_use]
+    pub fn content_security_policy(mut self, policy: ContentSecurityPolicy) -> Self {
+        self.content_security_policy = policy;
+        self
+    }
+
+    /// Send `policy` as the `Referrer-Policy`.
+    #[must_use]
+    pub fn referrer_policy(mut self, policy: ReferrerPolicy) -> Self {
+        self.referrer_policy = policy;
+        self
+    }
+
+    /// Send `policy` as the `Permissions-Policy`.
+    #[must_use]
+    pub fn permissions_policy(mut self, policy: PermissionsPolicy) -> Self {
+        self.permissions_policy = policy;
+        self
+    }
+
+    /// Send `policy` as the `Cross-Origin-Opener-Policy`.
+    #[must_use]
+    pub fn cross_origin_opener_policy(mut self, policy: CrossOriginOpenerPolicy) -> Self {
+        self.cross_origin_opener_policy = policy;
+        self
+    }
+
+    /// Send `policy` as the `Cross-Origin-Resource-Policy`.
+    #[must_use]
+    pub fn cross_origin_resource_policy(mut self, policy: CrossOriginResourcePolicy) -> Self {
+        self.cross_origin_resource_policy = policy;
+        self
+    }
+
+    /// Have browsers report every violation of the Content Security Policy to `POST /csp-reports` in the `api`
+    /// group, which logs it (see [`reports::store`]). The address takes at most 16 KB per report and 60 reports a
+    /// minute per client.
+    #[must_use]
+    pub fn report_violations(mut self) -> Self {
+        self.report_violations = true;
+        self
+    }
+}
+
+impl SecurityHeadersServiceProvider {
+    fn check(&self, config: &SecurityHeadersConfig) -> laravel::Result<()> {
+        config.check().map_err(laravel::Error::msg)?;
+        self.content_security_policy
+            .check()
+            .map_err(|problem| laravel::Error::msg(format!("The Content Security Policy is invalid: {problem}")))
+    }
+}
+
+impl ServiceProvider for SecurityHeadersServiceProvider {
+    fn config(&self, config: &mut Config, env: &Env) {
+        config.discover(env!("CARGO_CRATE_NAME"), env);
+    }
+
+    fn register(&self, app: &mut Registrar) {
+        let config = app.config();
+        let headers = AddSecurityHeaders::new(Settings {
+            policy: &self.content_security_policy,
+            config: config.section::<SecurityHeadersConfig>(),
+            report_violations: self.report_violations,
+            referrer_policy: self.referrer_policy,
+            permissions_policy: &self.permissions_policy,
+            cross_origin_opener_policy: self.cross_origin_opener_policy,
+            cross_origin_resource_policy: self.cross_origin_resource_policy,
+            is_local: config.app.env.is_local(),
+            vite_hot_file: config.app.debug.then(|| config.app.public_path("hot")),
+        });
+
+        app.middleware().append(headers).web(|web| {
+            web.append(NoStore);
+        });
+
+        if self.report_violations {
+            app.routing().api(|route| {
+                route
+                    .post("/csp-reports", reports::store)
+                    .middleware(LimitBody::bytes(LARGEST_REPORT))
+                    .middleware(Throttle::per_minute(60).bucket("csp-reports"));
+            });
+        }
+    }
+
+    fn boot(&self, app: &Container) -> impl Future<Output = laravel::Result<()>> + Send {
+        std::future::ready(self.check(app.config().section::<SecurityHeadersConfig>()))
+    }
+}
