@@ -67,11 +67,10 @@ impl Violation {
             let value = names
                 .iter()
                 .find_map(|name| report.get(*name))
-                .map(|value| match value {
+                .map_or_else(String::new, |value| match value {
                     Value::String(text) => text.clone(),
                     other => other.to_string(),
-                })
-                .unwrap_or_default();
+                });
             shortened(&value)
         };
 
