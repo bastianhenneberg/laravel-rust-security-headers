@@ -351,6 +351,9 @@ mod tests {
             "https://example.com:port",
             "1http://example.com",
             "https://example..com",
+            // Without a space a `;` or `,` in the path still ends the source list or the policy.
+            "https://cdn.example.com/a;script-src",
+            "https://example.com/a,b",
         ] {
             assert!(!is_host_source(bad), "{bad}");
         }
