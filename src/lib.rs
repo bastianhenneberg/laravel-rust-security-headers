@@ -1,7 +1,10 @@
 //! Browser security headers for Laravel for Rust applications.
 //!
 //! Early release: the API may still change before 1.0. Versions follow semver, so a change that breaks your code
-//! comes with a new minor version (0.x) and a note in CHANGELOG.md.
+//! comes with a new minor version (0.x) and a note in CHANGELOG.md. It is already in use in a real application.
+//! Report vulnerabilities privately as described in [SECURITY.md].
+//!
+//! [SECURITY.md]: https://github.com/bastianhenneberg/laravel-rust-security-headers/blob/main/SECURITY.md
 //!
 //! One provider sends a strict Content Security Policy with a fresh nonce for every request, for scripts and styles
 //! alike and without `'unsafe-inline'`; `Strict-Transport-Security` on HTTPS; `Referrer-Policy`,
