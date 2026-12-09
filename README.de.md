@@ -72,7 +72,7 @@ Nichts zu migrieren: Das Paket hat keine Tabellen.
 })
 ```
 
-Über einfaches HTTP ignorieren Browser HSTS ohnehin (MDN). Die Umgebung `local` bekommt es nie, damit `localhost` nicht ein Jahr lang an HTTPS gebunden ist.
+Über einfaches HTTP ignorieren Browser HSTS ohnehin (MDN). `includeSubDomains` ist standardmäßig an, wie OWASP es empfiehlt; lies `HSTS_INCLUDE_SUBDOMAINS` unter Konfiguration, bevor du die Anwendung von einer nackten Domain auslieferst. Die Umgebung `local` bekommt es nie, damit `localhost` nicht ein Jahr lang an HTTPS gebunden ist.
 
 ## 5. Template und Frontend
 
@@ -196,7 +196,7 @@ Header und Nonce wirken für jede Antwort. Eine MiniJinja-Seite ohne Bundler bra
 | --- | --- | --- |
 | `CSP_REPORT_ONLY` | `false` | Sendet die Policy als `Content-Security-Policy-Report-Only`: Browser melden, was sie blockieren würde, und blockieren nichts. |
 | `HSTS_MAX_AGE` | `63072000` (zwei Jahre) | Wie lange Browser bei HTTPS bleiben. `0` lässt sie es vergessen. |
-| `HSTS_INCLUDE_SUBDOMAINS` | `true` | Auch jede Subdomain bleibt bei HTTPS. |
+| `HSTS_INCLUDE_SUBDOMAINS` | `true` | Auch jede Subdomain bleibt bei HTTPS. **Vor dem ersten Deploy prüfen:** Von einer nackten Domain (`example.com`) ausgeliefert, bindet das jede Subdomain so lange wie `HSTS_MAX_AGE` an HTTPS, auch solche, die du nicht selbst betreibst oder die noch über einfaches HTTP antworten (ein altes Intranet, die Weboberfläche eines Geräts); Browser verweigern sie dann. Von einer Subdomain (`app.example.com`) aus gilt es nur für die Subdomains darunter. Setze es auf `false`, wenn du nicht für alle einstehen kannst. |
 | `HSTS_PRELOAD` | `false` | Fügt `preload` hinzu. Braucht `HSTS_MAX_AGE` von mindestens einem Jahr und `HSTS_INCLUDE_SUBDOMAINS`, sonst startet die Anwendung nicht. Vorher [hstspreload.org](https://hstspreload.org) lesen: Von der Liste herunterzukommen dauert Monate. |
 
 Im Code ändert `config.section_mut::<SecurityHeadersConfig>()` in `with_config` dieselben Werte.
