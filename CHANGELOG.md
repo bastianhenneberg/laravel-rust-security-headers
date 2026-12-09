@@ -19,6 +19,11 @@ The package runs on laravel-rust 0.3.
 
 - Requires laravel-rust 0.3.
 
+### Documentation
+
+- The README warns about `HSTS_INCLUDE_SUBDOMAINS` before a first deploy: served from a bare domain, it pins every
+  subdomain to HTTPS, also ones that still answer over plain HTTP.
+
 ### Semver
 
 A minor release: the framework's types are part of the public API, and they are those of laravel-rust 0.3. Every
