@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.0 – Unreleased
+
+The package runs on laravel-rust 0.3.
+
+### Upgrading
+
+1. Upgrade the application to laravel-rust 0.3 first, as its `docs/upgrade.md` describes, and raise this dependency
+   to `0.2` in the same step: the earlier releases of this package need laravel-rust 0.2.
+2. Nothing changes in how you use the package. The framework's own error pages now carry the request's
+   nonce on their inline style, so under the strict policy they show styled instead of plain.
+
+### Changed
+
+- Requires laravel-rust 0.3.
+
+### Semver
+
+A minor release: the framework's types are part of the public API, and they are those of laravel-rust 0.3. Every
+function of the package and its signature stay.
+
 ## 0.1.0 – 2026-12-05
 
 First release. The headers grew inside an application built with Laravel for Rust; the `NoStore` middleware

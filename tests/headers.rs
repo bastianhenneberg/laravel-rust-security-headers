@@ -248,6 +248,21 @@ async fn not_found_pages_static_files_and_the_api_carry_the_headers_too(app: App
 }
 
 #[laravel::test(app = common::create)]
+async fn the_frameworks_error_pages_style_themselves_with_the_nonce(app: Application) {
+    let response = app.get("/missing").header("accept", "text/html").await;
+    let policy = policy_of(&response);
+    let nonce = nonce_of(&policy);
+
+    response
+        .assert_not_found()
+        .assert_see(&format!(r#"<style nonce="{nonce}">"#));
+    assert_eq!(
+        inline(&policy, InlineCheckType::Style, Some(nonce), "body{margin:0}"),
+        CheckResult::Allowed
+    );
+}
+
+#[laravel::test(app = common::create)]
 async fn https_through_a_trusted_proxy_gets_hsts_and_upgrades_requests(app: Application) {
     let response = app.get("/page").header("x-forwarded-proto", "https").await;
 

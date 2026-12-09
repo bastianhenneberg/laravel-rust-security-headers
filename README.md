@@ -36,7 +36,7 @@ The model is [spatie/laravel-csp](https://github.com/spatie/laravel-csp): a poli
 ## Requirements
 
 - Rust 1.99 or newer
-- `laravel-rust` 0.2
+- `laravel-rust` 0.3
 - No database.
 
 ## 1. Install
