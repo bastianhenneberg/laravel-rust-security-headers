@@ -38,6 +38,7 @@ pub struct SecurityHeadersServiceProvider {
     cross_origin_opener_policy: CrossOriginOpenerPolicy,
     cross_origin_resource_policy: CrossOriginResourcePolicy,
     report_violations: bool,
+    report_only_policy: Option<ContentSecurityPolicy>,
 }
 
 impl Default for SecurityHeadersServiceProvider {
@@ -57,6 +58,7 @@ impl SecurityHeadersServiceProvider {
             cross_origin_opener_policy: CrossOriginOpenerPolicy::default(),
             cross_origin_resource_policy: CrossOriginResourcePolicy::default(),
             report_violations: false,
+            report_only_policy: None,
         }
     }
 
@@ -64,6 +66,31 @@ impl SecurityHeadersServiceProvider {
     #[must_use]
     pub fn content_security_policy(mut self, policy: ContentSecurityPolicy) -> Self {
         self.content_security_policy = policy;
+        self
+    }
+
+    /// Also send `policy` as `Content-Security-Policy-Report-Only`, next to the enforced one: browsers report what it
+    /// would block and block nothing, so a stricter policy can be tried before it is enforced (CSP Level 3, §3.2). It
+    /// carries the request's nonce like the enforced one, but no `upgrade-insecure-requests`, which browsers ignore
+    /// in a policy that only reports.
+    ///
+    /// ```
+    /// use laravel_rust_security_headers::{ContentSecurityPolicy, Directive, SecurityHeadersServiceProvider, Source};
+    ///
+    /// let provider = SecurityHeadersServiceProvider::new()
+    ///     .report_only_policy(
+    ///         ContentSecurityPolicy::strict()
+    ///             .allow(Directive::ImgSrc, Source::None)
+    ///             .allow(Directive::ImgSrc, Source::SelfOrigin),
+    ///     )
+    ///     .report_violations();
+    /// ```
+    ///
+    /// A policy that reports to no one changes nothing, so the application doesn't boot without
+    /// [`report_violations`](Self::report_violations). With `CSP_REPORT_ONLY=true` both policies only report.
+    #[must_use]
+    pub fn report_only_policy(mut self, policy: ContentSecurityPolicy) -> Self {
+        self.report_only_policy = Some(policy);
         self
     }
 
@@ -110,7 +137,18 @@ impl SecurityHeadersServiceProvider {
         config.check().map_err(laravel::Error::msg)?;
         self.content_security_policy
             .check()
-            .map_err(|problem| laravel::Error::msg(format!("The Content Security Policy is invalid: {problem}")))
+            .map_err(|problem| laravel::Error::msg(format!("The Content Security Policy is invalid: {problem}")))?;
+        let Some(policy) = &self.report_only_policy else {
+            return Ok(());
+        };
+        if !self.report_violations {
+            return Err(laravel::Error::msg(
+                "The report-only Content Security Policy reports to no one: add report_violations().",
+            ));
+        }
+        policy.check().map_err(|problem| {
+            laravel::Error::msg(format!("The report-only Content Security Policy is invalid: {problem}"))
+        })
     }
 }
 
@@ -123,6 +161,7 @@ impl ServiceProvider for SecurityHeadersServiceProvider {
         let config = app.config();
         let headers = AddSecurityHeaders::new(Settings {
             policy: &self.content_security_policy,
+            report_only_policy: self.report_only_policy.as_ref(),
             config: config.section::<SecurityHeadersConfig>(),
             report_violations: self.report_violations,
             referrer_policy: self.referrer_policy,

@@ -29,6 +29,7 @@ pub struct AddSecurityHeaders {
 #[derive(Debug)]
 struct Headers {
     policy: ContentSecurityPolicy,
+    report_only_policy: Option<ContentSecurityPolicy>,
     report_only: bool,
     report_violations: bool,
     strict_transport_security: Option<String>,
@@ -42,6 +43,7 @@ struct Headers {
 
 pub(crate) struct Settings<'a> {
     pub policy: &'a ContentSecurityPolicy,
+    pub report_only_policy: Option<&'a ContentSecurityPolicy>,
     pub config: &'a SecurityHeadersConfig,
     pub report_violations: bool,
     pub referrer_policy: ReferrerPolicy,
@@ -63,6 +65,7 @@ impl AddSecurityHeaders {
         Self {
             headers: Arc::new(Headers {
                 policy: settings.policy.clone(),
+                report_only_policy: settings.report_only_policy.cloned(),
                 report_only: settings.config.csp_report_only,
                 report_violations: settings.report_violations,
                 strict_transport_security: (!settings.is_local).then(|| settings.config.strict_transport_security()),
@@ -97,22 +100,30 @@ impl Middleware for AddSecurityHeaders {
         let mut response = next.run(request).await;
         let response_headers = response.headers_mut();
 
-        let policy = content_security_policy(
-            &headers.policy,
-            &nonce,
+        let rendered = Rendered {
+            nonce: &nonce,
             is_secure,
-            vite_origin.as_deref(),
-            report_url.as_deref(),
-        );
-        let policy_header = if headers.report_only {
-            header::CONTENT_SECURITY_POLICY_REPORT_ONLY
-        } else {
-            header::CONTENT_SECURITY_POLICY
+            vite_origin: vite_origin.as_deref(),
+            report_url: report_url.as_deref(),
         };
         if !response_headers.contains_key(header::CONTENT_SECURITY_POLICY)
             && !response_headers.contains_key(header::CONTENT_SECURITY_POLICY_REPORT_ONLY)
         {
-            response_headers.insert(policy_header, HeaderValue::try_from(policy)?);
+            let (policy_header, enforced) = if headers.report_only {
+                (header::CONTENT_SECURITY_POLICY_REPORT_ONLY, false)
+            } else {
+                (header::CONTENT_SECURITY_POLICY, true)
+            };
+            response_headers.insert(
+                policy_header,
+                HeaderValue::try_from(rendered.policy(&headers.policy, enforced))?,
+            );
+            if let Some(policy) = &headers.report_only_policy {
+                response_headers.append(
+                    header::CONTENT_SECURITY_POLICY_REPORT_ONLY,
+                    HeaderValue::try_from(rendered.policy(policy, false))?,
+                );
+            }
         }
         if is_secure && let Some(url) = report_url {
             keep_or_set(
@@ -158,37 +169,43 @@ impl Middleware for AddSecurityHeaders {
     }
 }
 
-fn content_security_policy(
-    policy: &ContentSecurityPolicy,
-    nonce: &str,
+/// What a policy is written with for one request.
+struct Rendered<'a> {
+    nonce: &'a str,
     is_secure: bool,
-    vite_origin: Option<&str>,
-    report_url: Option<&str>,
-) -> String {
-    let mut value = match vite_origin {
-        Some(origin) => policy
-            .with_sources(
-                &[Directive::ImgSrc, Directive::FontSrc, Directive::ConnectSrc],
-                &[Source::host(origin)],
-            )
-            .with_sources(&[Directive::ConnectSrc], &[Source::host(websocket_origin(origin))])
-            .render(nonce),
-        None => policy.render(nonce),
-    };
-    if is_secure {
-        value.push_str("; upgrade-insecure-requests");
-    }
-    if let Some(url) = report_url {
-        value.push_str("; report-uri ");
-        value.push_str(url);
-        // Chromium delivers to `report-to` only over HTTPS and then ignores `report-uri`: over HTTP it would report
-        // nothing.
-        if is_secure {
-            value.push_str("; report-to ");
-            value.push_str(REPORT_GROUP);
+    vite_origin: Option<&'a str>,
+    report_url: Option<&'a str>,
+}
+
+impl Rendered<'_> {
+    /// `policy` as its header's value. Only an `enforced` one upgrades insecure requests: browsers ignore
+    /// `upgrade-insecure-requests` in a policy that only reports, and warn about it.
+    fn policy(&self, policy: &ContentSecurityPolicy, enforced: bool) -> String {
+        let mut value = match self.vite_origin {
+            Some(origin) => policy
+                .with_sources(
+                    &[Directive::ImgSrc, Directive::FontSrc, Directive::ConnectSrc],
+                    &[Source::host(origin)],
+                )
+                .with_sources(&[Directive::ConnectSrc], &[Source::host(websocket_origin(origin))])
+                .render(self.nonce),
+            None => policy.render(self.nonce),
+        };
+        if self.is_secure && enforced {
+            value.push_str("; upgrade-insecure-requests");
         }
+        if let Some(url) = self.report_url {
+            value.push_str("; report-uri ");
+            value.push_str(url);
+            // Chromium delivers to `report-to` only over HTTPS and then ignores `report-uri`: over HTTP it would
+            // report nothing.
+            if self.is_secure {
+                value.push_str("; report-to ");
+                value.push_str(REPORT_GROUP);
+            }
+        }
+        value
     }
-    value
 }
 
 /// The origin of Vite's dev server, from the hot file it writes while it runs. Only looked for in debug mode.

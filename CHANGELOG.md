@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.2 – 2026-12-12
+
+### Added
+
+- `SecurityHeadersServiceProvider::report_only_policy`: a second policy, sent as
+  `Content-Security-Policy-Report-Only` next to the enforced one, to try a stricter policy before enforcing it. It
+  carries the request's nonce and the report address, but no `upgrade-insecure-requests`. Without
+  `report_violations()` the application doesn't boot, as a policy that reports to no one changes nothing.
+
+### Fixed
+
+- With `CSP_REPORT_ONLY=true` the policy no longer carries `upgrade-insecure-requests`, which browsers ignore in a
+  policy that only reports and warn about in the console.
+
 ## 0.2.1 – 2026-12-12
 
 ### Fixed

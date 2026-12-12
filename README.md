@@ -107,7 +107,7 @@ React's `style={…}` props go through the CSSOM, which CSP doesn't restrict. A 
 
 ## 6. Switch it on
 
-It is on once the provider is registered. There is no flag to switch it off: to roll out a policy, send it as report-only first (`CSP_REPORT_ONLY=true`); to take a middleware out, `middleware.remove::<AddSecurityHeaders>()` or `web.remove::<NoStore>()` in `with_middleware`.
+It is on once the provider is registered. There is no flag to switch it off: to roll out a policy, send it as report-only first (`CSP_REPORT_ONLY=true`), or try a stricter one beside it ([Trying a stricter policy](#trying-a-stricter-policy)); to take a middleware out, `middleware.remove::<AddSecurityHeaders>()` or `web.remove::<NoStore>()` in `with_middleware`.
 
 ## The policy
 
@@ -154,6 +154,23 @@ let provider = SecurityHeadersServiceProvider::new().report_violations();
 
 The policy then names `POST /csp-reports` in the `api` group, under its prefix (`/api/csp-reports` by default): as `report-uri`, and on HTTPS also through `Reporting-Endpoints` as `report-to`. Chromium delivers to `report-to` only over HTTPS and then ignores `report-uri`, so over plain HTTP the policy names only `report-uri`. The handler takes both report formats, logs each violation as a `tracing` warning and answers `204`. It reads at most 16 KB a report and 60 reports a minute per client. A path may hold a secret, like the token of a password reset link, so the log keeps only the first path segment of the page (`/reset-password/…`) and only the origin of a blocked URL.
 
+### Trying a stricter policy
+
+```rust
+use laravel_rust_security_headers::{ContentSecurityPolicy, Directive, SecurityHeadersServiceProvider, Source};
+
+let provider = SecurityHeadersServiceProvider::new()
+    // `img-src 'self'`, without `data:`: `'none'` empties the directive, `'self'` replaces it.
+    .report_only_policy(
+        ContentSecurityPolicy::strict()
+            .allow(Directive::ImgSrc, Source::None)
+            .allow(Directive::ImgSrc, Source::SelfOrigin),
+    )
+    .report_violations();
+```
+
+The second policy goes out as `Content-Security-Policy-Report-Only` next to the enforced one (CSP Level 3, §3.2; OWASP's CSP cheat sheet rolls out a stricter policy this way): browsers report what it would block and block nothing, so the log shows what tightening the policy would break before it is enforced. It carries the request's nonce, Vite's origin while the dev server runs and the same report address, but no `upgrade-insecure-requests`, which browsers ignore in a policy that only reports. Its reports reach the log with the disposition `report`, the enforced policy's with `enforce`. It needs `report_violations()`: a policy that reports to no one changes nothing, so the application doesn't boot without it. With `CSP_REPORT_ONLY=true`, both go out as report-only.
+
 ## The other headers
 
 ```rust
@@ -169,7 +186,7 @@ let provider = SecurityHeadersServiceProvider::new()
     .cross_origin_resource_policy(CrossOriginResourcePolicy::SameSite);
 ```
 
-A header a response already carries wins, as with the framework's `SecurityHeaders`: a route that sets its own `Content-Security-Policy` or `Cache-Control` keeps it. Both policy headers count as the route's own: a route that sends only a `Content-Security-Policy-Report-Only`, to try out a new policy, gets no enforced policy from this package. To keep it protected meanwhile, set the enforced policy on the route as well.
+A header a response already carries wins, as with the framework's `SecurityHeaders`: a route that sets its own `Content-Security-Policy` or `Cache-Control` keeps it. Both policy headers count as the route's own: a route that sends only a `Content-Security-Policy-Report-Only`, to try out a new policy, gets no enforced policy from this package. To keep it protected meanwhile, set the enforced policy on the route as well. Such a route gets no [policy to try](#trying-a-stricter-policy) either.
 
 `Permissions-Policy` lists only features Chromium knows on every platform: it logs an unknown name as an error in every page's console (`bluetooth` and `web-share` are unknown on Linux). Not sent on purpose: `Cross-Origin-Embedder-Policy` (it blocks every image from another origin and only pays off for cross-origin isolation) and `X-DNS-Prefetch-Control` (not a standard).
 
@@ -192,7 +209,7 @@ The headers and the nonce work for any response. A MiniJinja page without a bund
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `CSP_REPORT_ONLY` | `false` | Sends the policy as `Content-Security-Policy-Report-Only`: browsers report what it would block and block nothing. |
+| `CSP_REPORT_ONLY` | `false` | Sends the policy as `Content-Security-Policy-Report-Only`: browsers report what it would block and block nothing. It then carries no `upgrade-insecure-requests`, which browsers ignore there. |
 | `HSTS_MAX_AGE` | `63072000` (two years) | How long browsers keep to HTTPS. `0` makes them forget it. |
 | `HSTS_INCLUDE_SUBDOMAINS` | `true` | Every subdomain keeps to HTTPS too. **Check before the first deploy:** served from a bare domain (`example.com`), this pins every subdomain to HTTPS for as long as `HSTS_MAX_AGE`, also ones you don't run yourself or that still answer over plain HTTP (an old intranet, a device's web page); browsers then refuse them. From a subdomain (`app.example.com`) it covers only the subdomains below it. Set it to `false` if you can't vouch for all of them. |
 | `HSTS_PRELOAD` | `false` | Adds `preload`. Needs `HSTS_MAX_AGE` of at least a year and `HSTS_INCLUDE_SUBDOMAINS`, or the application doesn't boot. Read [hstspreload.org](https://hstspreload.org) first: leaving the list takes months. |
