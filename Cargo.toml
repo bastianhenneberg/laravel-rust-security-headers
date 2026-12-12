@@ -1,6 +1,6 @@
 [package]
 name = "laravel-rust-security-headers"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 rust-version = "1.99"
 description = "Browser security headers for Laravel for Rust applications: a strict Content Security Policy with a nonce per request, HSTS over HTTPS and the cross-origin policies."

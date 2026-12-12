@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.1 – 2026-12-12
+
+### Fixed
+
+- A system without randomness fails the request with an error instead of a panic when the nonce is drawn.
+
+### Changed
+
+- The nonce is 192 bits from the system's random source, written in hex: 48 characters instead of 32 letters and
+  digits.
+
 ## 0.2.0 – 2026-12-09
 
 The package runs on laravel-rust 0.3.
