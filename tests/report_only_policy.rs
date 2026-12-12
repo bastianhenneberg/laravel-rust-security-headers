@@ -142,3 +142,19 @@ async fn an_invalid_policy_to_try_stops_the_application_from_booting() {
     );
     assert!(error.contains("isn't a host source"), "{error}");
 }
+
+// While Vite's dev server runs, the policy to try lets it in as the enforced one does, so it reports only what the
+// stricter policy itself would block.
+#[laravel::test]
+async fn the_policy_to_try_lets_vites_dev_server_in_too() {
+    let app = common::configure_in(&format!("{}/tests/fixtures/vite", env!("CARGO_MANIFEST_DIR")), trying()).create();
+
+    let response = app.get("/page").await;
+
+    let trial = values(&response, "content-security-policy-report-only")[0];
+    assert!(trial.contains("img-src http://localhost:5173;"), "{trial}");
+    assert!(
+        trial.contains("connect-src 'self' http://localhost:5173 ws://localhost:5173;"),
+        "{trial}"
+    );
+}
