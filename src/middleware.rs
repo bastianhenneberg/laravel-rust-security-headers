@@ -80,7 +80,7 @@ impl AddSecurityHeaders {
 impl Middleware for AddSecurityHeaders {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let headers = &self.headers;
-        let nonce = laravel::str::random(32);
+        let nonce = fresh_nonce()?;
         view::use_csp_nonce(&nonce);
 
         let is_secure = request.is_secure();
@@ -231,4 +231,18 @@ impl Middleware for NoStore {
 
         Ok(response)
     }
+}
+
+/// A nonce of 192 bits from the system's random source, in hex; CSP Level 3 asks for 128 at least. A system without
+/// randomness fails the request instead of ending it in a panic.
+fn fresh_nonce() -> Result<String, getrandom::Error> {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut bytes = [0; 24];
+    getrandom::fill(&mut bytes)?;
+
+    Ok(bytes
+        .iter()
+        .flat_map(|byte| [HEX[usize::from(byte >> 4)], HEX[usize::from(byte & 0x0f)]])
+        .map(char::from)
+        .collect())
 }

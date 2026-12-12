@@ -45,7 +45,8 @@ async fn every_request_gets_a_fresh_nonce_that_templates_see(app: Application) {
     let first_policy = policy_of(&first);
     let nonce = nonce_of(&first_policy);
     first.assert_ok().assert_see(nonce);
-    assert!(nonce.len() >= 22, "at least 128 bits: {nonce}");
+    assert_eq!(nonce.len(), 48, "192 bits in hex: {nonce}");
+    assert!(nonce.bytes().all(|byte| byte.is_ascii_hexdigit()), "{nonce}");
     assert_ne!(nonce, nonce_of(&policy_of(&second)));
     assert_eq!(
         first_policy,
