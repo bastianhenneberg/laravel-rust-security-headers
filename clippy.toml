@@ -4,5 +4,5 @@ allow-expect-in-tests = true
 allow-panic-in-tests = true
 # Panics when the system has no randomness: a request would end in a panic instead of an error.
 disallowed-methods = [
-    { path = "laravel::str::random", reason = "panics without randomness; use `laravel::str::try_random` and `?`" },
+    { path = "laravel::str::random", reason = "panics without randomness; draw with `getrandom::fill` and `?`, as `fresh_nonce` does" },
 ]
