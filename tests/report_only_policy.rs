@@ -109,6 +109,30 @@ async fn a_policy_the_response_sets_itself_keeps_the_stricter_one_out(app: Appli
     response.assert_header_missing("content-security-policy-report-only");
 }
 
+// A route that only tries a policy of its own keeps the enforced one: trying never takes the protection away.
+#[laravel::test(app = create)]
+async fn a_policy_to_try_of_the_response_keeps_the_enforced_one(app: Application) {
+    let response = app.get("/own-trial").await;
+
+    assert_eq!(values(&response, "content-security-policy").len(), 1);
+    assert!(values(&response, "content-security-policy")[0].contains("script-src 'nonce-"));
+    assert_eq!(
+        values(&response, "content-security-policy-report-only"),
+        ["script-src 'none'"]
+    );
+}
+
+#[laravel::test(app = common::create)]
+async fn a_policy_to_try_of_the_response_keeps_the_enforced_one_without_one_to_try(app: Application) {
+    let response = app.get("/own-trial").await;
+
+    assert_eq!(values(&response, "content-security-policy").len(), 1);
+    assert_eq!(
+        values(&response, "content-security-policy-report-only"),
+        ["script-src 'none'"]
+    );
+}
+
 async fn boot_error(provider: SecurityHeadersServiceProvider) -> String {
     common::configure(provider)
         .create()

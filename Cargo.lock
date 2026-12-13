@@ -1976,10 +1976,11 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-security-headers"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "content-security-policy",
  "getrandom 0.4.3",
+ "hex",
  "laravel-rust",
  "serde_json",
  "tokio",

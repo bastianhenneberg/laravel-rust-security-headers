@@ -187,6 +187,11 @@ impl ServiceProvider for SecurityHeadersServiceProvider {
     }
 
     fn boot(&self, app: &Container) -> impl Future<Output = laravel::Result<()>> + Send {
-        std::future::ready(self.check(app.config().section::<SecurityHeadersConfig>()))
+        let config = app.config().section::<SecurityHeadersConfig>();
+        if let Some(warning) = config.warning(app.config().app.env.is_production()) {
+            tracing::warn!("{warning}");
+        }
+
+        std::future::ready(self.check(config))
     }
 }

@@ -71,12 +71,12 @@ impl Violation {
                     Value::String(text) => text.clone(),
                     other => other.to_string(),
                 });
-            shortened(&value)
+            loggable(&value)
         };
 
         Self {
             directive: field(&["effectiveDirective", "effective-directive", "violated-directive"]),
-            blocked: origin(&field(&["blockedURL", "blocked-uri"])).to_owned(),
+            blocked: origin(&field(&["blockedURL", "blocked-uri"])),
             page: first_segment(&field(&["documentURL", "document-uri"])),
             source: first_segment(&field(&["sourceFile", "source-file"])),
             line: field(&["lineNumber", "line-number"]),
@@ -98,13 +98,22 @@ fn log(report: &Value) {
     );
 }
 
-/// `https://example.com` of `https://example.com/a/b?c`; a keyword such as `inline` or `eval` as it is.
-fn origin(url: &str) -> &str {
-    let Some((_, rest)) = url.split_once("://") else {
-        return url.split(['?', '#']).next().unwrap_or_default();
-    };
-    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
-    &url[..url.len() - rest.len() + authority.len()]
+/// The scheme, the host without a user name and password, and what follows it, of a URL; nothing of a keyword such as
+/// `inline`.
+fn parts(url: &str) -> Option<(&str, &str, &str)> {
+    let (scheme, rest) = url.split_once("://")?;
+    let (authority, after) = rest.split_at(rest.find(['/', '?', '#']).unwrap_or(rest.len()));
+    let host = authority.rsplit_once('@').map_or(authority, |(_, host)| host);
+
+    Some((scheme, host, after))
+}
+
+/// `https://example.com` of `https://user:secret@example.com/a/b?c`; a keyword such as `inline` or `eval` as it is.
+fn origin(url: &str) -> String {
+    match parts(url) {
+        Some((scheme, host, _)) => format!("{scheme}://{host}"),
+        None => url.split(['?', '#']).next().unwrap_or_default().to_owned(),
+    }
 }
 
 /// `https://example.com/reset-password/…` of `https://example.com/reset-password/secret?x`.
@@ -112,11 +121,12 @@ fn first_segment(url: &str) -> String {
     if url.is_empty() {
         return String::new();
     }
-    let origin = origin(url);
-    let path = url[origin.len()..].split(['?', '#']).next().unwrap_or_default();
+    let path = parts(url).map_or("", |(_, _, after)| after);
+    let path = path.split(['?', '#']).next().unwrap_or_default();
     let mut segments = path.trim_start_matches('/').splitn(2, '/');
     let first = segments.next().unwrap_or_default();
     let more = segments.next().is_some_and(|rest| !rest.is_empty());
+    let origin = origin(url);
 
     match (first.is_empty(), more) {
         (true, _) => format!("{origin}/"),
@@ -125,8 +135,27 @@ fn first_segment(url: &str) -> String {
     }
 }
 
-fn shortened(value: &str) -> String {
-    value.chars().take(LONGEST_VALUE).collect()
+/// At most [`LONGEST_VALUE`] characters of `value`, with each control character and each that turns the direction of
+/// text replaced by `�`: what a browser reports is the sender's text, and a line break or a right-to-left override in
+/// it would forge or hide a line of the log.
+fn loggable(value: &str) -> String {
+    value
+        .chars()
+        .take(LONGEST_VALUE)
+        .map(|character| {
+            if character.is_control() || is_bidi_control(character) {
+                char::REPLACEMENT_CHARACTER
+            } else {
+                character
+            }
+        })
+        .collect()
+}
+
+/// The characters Unicode's bidirectional algorithm (UAX #9) takes as explicit formatting: the marks, embeddings,
+/// overrides and isolates.
+fn is_bidi_control(character: char) -> bool {
+    matches!(character, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
 
 #[cfg(test)]
@@ -192,6 +221,34 @@ mod tests {
 
     #[test]
     fn long_values_are_cut_at_a_character() {
-        assert_eq!(shortened(&"ä".repeat(LONGEST_VALUE + 5)).chars().count(), LONGEST_VALUE);
+        assert_eq!(loggable(&"ä".repeat(LONGEST_VALUE + 5)).chars().count(), LONGEST_VALUE);
+    }
+
+    #[test]
+    fn a_user_name_and_password_never_reach_the_log() {
+        assert_eq!(
+            origin("https://ada:secret@cdn.example.com/a?b"),
+            "https://cdn.example.com"
+        );
+        assert_eq!(
+            first_segment("https://ada:secret@example.com/reset-password/token"),
+            "https://example.com/reset-password/…"
+        );
+        assert_eq!(origin("https://a@b@example.com"), "https://example.com");
+    }
+
+    #[test]
+    fn control_and_direction_characters_never_reach_the_log() {
+        let report = serde_json::json!({
+            "effectiveDirective": "script-src\nWARN forged line",
+            "blockedURL": "https://evil.example\u{202E}moc.elpmaxe",
+            "lineNumber": "3\r\u{1b}[31m",
+        });
+
+        let violation = Violation::read(&report);
+
+        assert_eq!(violation.directive, "script-src\u{FFFD}WARN forged line");
+        assert_eq!(violation.blocked, "https://evil.example\u{FFFD}moc.elpmaxe");
+        assert_eq!(violation.line, "3\u{FFFD}\u{FFFD}[31m");
     }
 }

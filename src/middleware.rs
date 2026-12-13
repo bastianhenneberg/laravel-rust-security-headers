@@ -98,33 +98,61 @@ impl Middleware for AddSecurityHeaders {
         };
 
         let mut response = next.run(request).await;
-        let response_headers = response.headers_mut();
-
         let rendered = Rendered {
             nonce: &nonce,
             is_secure,
             vite_origin: vite_origin.as_deref(),
             report_url: report_url.as_deref(),
         };
-        if !response_headers.contains_key(header::CONTENT_SECURITY_POLICY)
-            && !response_headers.contains_key(header::CONTENT_SECURITY_POLICY_REPORT_ONLY)
-        {
-            let (policy_header, enforced) = if headers.report_only {
-                (header::CONTENT_SECURITY_POLICY_REPORT_ONLY, false)
-            } else {
-                (header::CONTENT_SECURITY_POLICY, true)
-            };
-            response_headers.insert(
-                policy_header,
-                HeaderValue::try_from(rendered.policy(&headers.policy, enforced))?,
-            );
-            if let Some(policy) = &headers.report_only_policy {
-                response_headers.append(
-                    header::CONTENT_SECURITY_POLICY_REPORT_ONLY,
-                    HeaderValue::try_from(rendered.policy(policy, false))?,
-                );
-            }
+        headers.set_policies(response.headers_mut(), &rendered)?;
+        headers.set_others(response.headers_mut(), is_secure, report_url.as_deref())?;
+
+        Ok(response)
+    }
+}
+
+impl Headers {
+    /// The Content Security Policy, and the one to try beside it. A response with a policy of its own decides alone;
+    /// one with only a policy that reports of its own still gets the enforced one, so trying something on a route
+    /// never takes the protection away.
+    fn set_policies(&self, response_headers: &mut HeaderMap, rendered: &Rendered<'_>) -> laravel::Result<()> {
+        if response_headers.contains_key(header::CONTENT_SECURITY_POLICY) {
+            return Ok(());
         }
+        let reports_of_its_own = response_headers.contains_key(header::CONTENT_SECURITY_POLICY_REPORT_ONLY);
+
+        if !self.report_only {
+            response_headers.insert(
+                header::CONTENT_SECURITY_POLICY,
+                HeaderValue::try_from(rendered.policy(&self.policy, true))?,
+            );
+        }
+        if reports_of_its_own {
+            return Ok(());
+        }
+        if self.report_only {
+            response_headers.append(
+                header::CONTENT_SECURITY_POLICY_REPORT_ONLY,
+                HeaderValue::try_from(rendered.policy(&self.policy, false))?,
+            );
+        }
+        if let Some(policy) = &self.report_only_policy {
+            response_headers.append(
+                header::CONTENT_SECURITY_POLICY_REPORT_ONLY,
+                HeaderValue::try_from(rendered.policy(policy, false))?,
+            );
+        }
+
+        Ok(())
+    }
+
+    /// Every header besides the policies, each unless the response has its own.
+    fn set_others(
+        &self,
+        response_headers: &mut HeaderMap,
+        is_secure: bool,
+        report_url: Option<&str>,
+    ) -> laravel::Result<()> {
         if is_secure && let Some(url) = report_url {
             keep_or_set(
                 response_headers,
@@ -132,40 +160,35 @@ impl Middleware for AddSecurityHeaders {
                 &format!("{REPORT_GROUP}=\"{url}\""),
             )?;
         }
-
-        if is_secure && let Some(value) = &headers.strict_transport_security {
+        if is_secure && let Some(value) = &self.strict_transport_security {
             keep_or_set(response_headers, header::STRICT_TRANSPORT_SECURITY, value)?;
         }
-        keep_or_set(
-            response_headers,
-            header::REFERRER_POLICY,
-            headers.referrer_policy.value(),
-        )?;
+        keep_or_set(response_headers, header::REFERRER_POLICY, self.referrer_policy.value())?;
         keep_or_set(
             response_headers,
             HeaderName::from_static("permissions-policy"),
-            &headers.permissions_policy,
+            &self.permissions_policy,
         )?;
         keep_or_set(
             response_headers,
             HeaderName::from_static("cross-origin-opener-policy"),
-            headers.cross_origin_opener_policy.value(),
+            self.cross_origin_opener_policy.value(),
         )?;
         keep_or_set(
             response_headers,
             HeaderName::from_static("cross-origin-resource-policy"),
-            headers.cross_origin_resource_policy.value(),
+            self.cross_origin_resource_policy.value(),
         )?;
         keep_or_set(
             response_headers,
             HeaderName::from_static("x-permitted-cross-domain-policies"),
             "none",
         )?;
-        if let Some(frame_options) = headers.frame_options {
+        if let Some(frame_options) = self.frame_options {
             keep_or_set(response_headers, header::X_FRAME_OPTIONS, frame_options)?;
         }
 
-        Ok(response)
+        Ok(())
     }
 }
 
@@ -253,13 +276,8 @@ impl Middleware for NoStore {
 /// A nonce of 192 bits from the system's random source, in hex; CSP Level 3 asks for 128 at least. A system without
 /// randomness fails the request instead of ending it in a panic.
 fn fresh_nonce() -> Result<String, getrandom::Error> {
-    const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut bytes = [0; 24];
     getrandom::fill(&mut bytes)?;
 
-    Ok(bytes
-        .iter()
-        .flat_map(|byte| [HEX[usize::from(byte >> 4)], HEX[usize::from(byte & 0x0f)]])
-        .map(char::from)
-        .collect())
+    Ok(hex::encode(bytes))
 }

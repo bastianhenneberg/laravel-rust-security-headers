@@ -1,6 +1,6 @@
 [package]
 name = "laravel-rust-security-headers"
-version = "0.2.2"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.99"
 description = "Browser security headers for Laravel for Rust applications: a strict Content Security Policy with a nonce per request, HSTS over HTTPS and the cross-origin policies."
@@ -14,9 +14,10 @@ include = ["/src/**", "/Cargo.toml", "/README.md", "/LICENSE", "/CHANGELOG.md"]
 [dependencies]
 laravel-rust = { version = "0.3.0", default-features = false }
 # These come with the framework already: getrandom for the nonce, as an error where the framework's random string
-# would panic, serde_json to read the reports browsers send, tokio's file system to look for Vite's hot file without
-# blocking the request, tracing to log a report.
+# would panic, hex to write it, serde_json to read the reports browsers send, tokio's file system to look for Vite's
+# hot file without blocking the request, tracing to log a report.
 getrandom = "0.4"
+hex = "0.4"
 serde_json = "1"
 tokio = { version = "1", default-features = false, features = ["fs"] }
 tracing = "0.1"

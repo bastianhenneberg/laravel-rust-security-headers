@@ -4,6 +4,36 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.3.0 – 2026-12-13
+
+A route that tries a policy of its own keeps the enforced one, and what browsers report reaches the log without
+control characters or credentials.
+
+### Upgrading
+
+Raise the version to `0.3`. A route that sends only a `Content-Security-Policy-Report-Only` of its own now gets the
+enforced `Content-Security-Policy` beside it; before, it got none. If such a route needs a looser policy while it
+tries one, have it send its own `Content-Security-Policy` too, which still wins over the package's. Nothing else
+changes in how you use the package.
+
+### Changed
+
+- A response with a `Content-Security-Policy-Report-Only` of its own keeps the enforced policy: trying a policy on a
+  route never takes the protection away. A response with its own `Content-Security-Policy` still decides alone and
+  gets neither the enforced policy nor the one to try. This is the breaking change of the release.
+- With `CSP_REPORT_ONLY=true` in the `production` environment the application logs a warning at boot: the policy
+  then protects nothing.
+- The README follows the steps every Laravel for Rust package uses: the proxy and the template are under "What only
+  your application knows". Its examples compile as doctests.
+- The nonce is written with `hex`, which comes with the framework, instead of a table of its own. The list of browser
+  features is written out once, and the middleware's work is split into the policies and the rest.
+- CI checks with `cargo shear` that no dependency and no source file goes unused.
+
+### Fixed
+
+- The log of a reported violation replaces control characters and those that turn the direction of text with `�`,
+  so a report can't forge or hide a line, and drops a user name and password from a reported URL.
+
 ## 0.2.2 – 2026-12-12
 
 ### Added

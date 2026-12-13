@@ -6,8 +6,12 @@ Dies ist ein Community-Paket. Es wird nicht von Laravel gemacht, gepflegt oder e
 
 **Frühe Version.** Dieses Paket ist jung, seine API kann sich bis 1.0 noch ändern. Die Versionen folgen semver: Eine Änderung, die bestehenden Code bricht, kommt mit einer neuen Minor-Version (0.x) und einem Eintrag in CHANGELOG.md. Es ist bereits in einer echten Anwendung im Einsatz. Sicherheitslücken bitte vertraulich melden, wie in [SECURITY.md](https://github.com/bastianhenneberg/laravel-rust-security-headers/blob/main/SECURITY.md) beschrieben.
 
-```rust,ignore
+```rust,no_run
+# use laravel::Application;
+# use laravel_rust_security_headers::SecurityHeadersServiceProvider;
+# Application::configure().with_providers(|providers| {
 providers.add(SecurityHeadersServiceProvider::new());
+# });
 ```
 
 | Header | Wert | Standard |
@@ -47,13 +51,15 @@ cargo add laravel-rust-security-headers
 
 ## 2. Provider registrieren
 
-```rust,ignore
+```rust,no_run
+# use laravel::Application;
 use laravel_rust_security_headers::SecurityHeadersServiceProvider;
 
 Application::configure()
     .with_providers(|providers| {
         providers.add(SecurityHeadersServiceProvider::new());
     })
+# ;
 ```
 
 Der Provider hängt `AddSecurityHeaders` an die globale Middleware (so tragen auch Fehlerseiten, `404` und Dateien aus `public/` die Header) und `NoStore` an die `web`-Gruppe.
@@ -62,19 +68,27 @@ Der Provider hängt `AddSecurityHeaders` an die globale Middleware (so tragen au
 
 Nichts zu migrieren: Das Paket hat keine Tabellen.
 
-## 4. Dem Proxy vertrauen
+## 4. Benutzer anbinden
+
+Nichts anzubinden: Jeder Besucher bekommt dieselben Header, angemeldet oder nicht.
+
+## 5. Was nur deine Anwendung weiß
+
+### Dein Proxy
 
 `Strict-Transport-Security` und `upgrade-insecure-requests` kommen nur, wenn die Anfrage über HTTPS kam. Hinter einem Load Balancer, der TLS beendet, weiß die Anwendung das nur, wenn sie [dem Proxy vertraut](https://laravel.com/rust/docs/middleware#trusting-proxies):
 
-```rust,ignore
+```rust,no_run
+# laravel::Application::configure()
 .with_middleware(|middleware, _| {
     middleware.trust_proxies(["127.0.0.1"]);
 })
+# ;
 ```
 
 Über einfaches HTTP ignorieren Browser HSTS ohnehin (MDN). `includeSubDomains` ist standardmäßig an, wie OWASP es empfiehlt; lies `HSTS_INCLUDE_SUBDOMAINS` unter Konfiguration, bevor du die Anwendung von einer nackten Domain auslieferst. Die Umgebung `local` bekommt es nie, damit `localhost` nicht ein Jahr lang an HTTPS gebunden ist.
 
-## 5. Template und Frontend
+### Template und Frontend
 
 Der Nonce kommt in MiniJinja-Templates als `{{ csp_nonce() }}` an, und `vite(..)` und `vite_react_refresh()` schreiben ihn auf die Tags, die sie ausgeben. Zwei Zeilen im Wurzel-Template:
 
@@ -152,7 +166,7 @@ use laravel_rust_security_headers::SecurityHeadersServiceProvider;
 let provider = SecurityHeadersServiceProvider::new().report_violations();
 ```
 
-Die Policy nennt dann `POST /csp-reports` in der `api`-Gruppe, unter deren Präfix (Standard: `/api/csp-reports`): als `report-uri` und über HTTPS zusätzlich über `Reporting-Endpoints` als `report-to`. Chromium liefert an `report-to` nur über HTTPS und übergeht dann `report-uri`, deshalb nennt die Policy über reines HTTP nur `report-uri`. Der Handler nimmt beide Berichtsformate an, schreibt jeden Verstoß als `tracing`-Warnung ins Log und antwortet mit `204`. Er liest höchstens 16 KB je Bericht und 60 Berichte je Minute und Client. Ein Pfad kann ein Geheimnis tragen, etwa das Token eines Links zum Zurücksetzen des Passworts. Deshalb behält das Log von der Seite nur den ersten Pfadabschnitt (`/reset-password/…`) und von einer blockierten URL nur den Origin.
+Die Policy nennt dann `POST /csp-reports` in der `api`-Gruppe, unter deren Präfix (Standard: `/api/csp-reports`): als `report-uri` und über HTTPS zusätzlich über `Reporting-Endpoints` als `report-to`. Chromium liefert an `report-to` nur über HTTPS und übergeht dann `report-uri`, deshalb nennt die Policy über reines HTTP nur `report-uri`. Der Handler nimmt beide Berichtsformate an, schreibt jeden Verstoß als `tracing`-Warnung ins Log und antwortet mit `204`. Er liest höchstens 16 KB je Bericht und 60 Berichte je Minute und Client. Ein Pfad kann ein Geheimnis tragen, etwa das Token eines Links zum Zurücksetzen des Passworts. Deshalb behält das Log von der Seite nur den ersten Pfadabschnitt (`/reset-password/…`) und von einer blockierten URL nur den Origin, ohne Benutzername und Passwort. Was ein Browser meldet, ist Text des Absenders: Das Log ersetzt Steuerzeichen und Zeichen, die die Schreibrichtung umkehren, durch `�`, damit ein Bericht keine Zeile fälschen oder verstecken kann.
 
 ### Eine strengere Policy erproben
 
@@ -186,7 +200,7 @@ let provider = SecurityHeadersServiceProvider::new()
     .cross_origin_resource_policy(CrossOriginResourcePolicy::SameSite);
 ```
 
-Ein Header, den die Antwort schon trägt, gewinnt, wie beim `SecurityHeaders` des Frameworks: Eine Route, die ihre eigene `Content-Security-Policy` oder ihr eigenes `Cache-Control` setzt, behält sie. Beide Policy-Header zählen als eigene der Route: Sendet eine Route nur eine `Content-Security-Policy-Report-Only`, um eine neue Policy zu erproben, bekommt sie von diesem Paket keine erzwungene. Damit sie solange geschützt bleibt, setzt sie die erzwungene Policy ebenfalls selbst. Eine solche Route bekommt auch keine [Policy zum Erproben](#eine-strengere-policy-erproben).
+Ein Header, den die Antwort schon trägt, gewinnt, wie beim `SecurityHeaders` des Frameworks: Eine Route, die ihre eigene `Content-Security-Policy` oder ihr eigenes `Cache-Control` setzt, behält sie und bekommt auch keine [Policy zum Erproben](#eine-strengere-policy-erproben). Eine Route, die nur eine eigene `Content-Security-Policy-Report-Only` sendet, um eine Policy zu erproben, behält diese und bekommt trotzdem die erzwungene: Erproben nimmt den Schutz nie weg.
 
 `Permissions-Policy` nennt nur Funktionen, die Chromium auf jeder Plattform kennt: Einen unbekannten Namen meldet es auf jeder Seite als Fehler in der Konsole (`bluetooth` und `web-share` kennt es unter Linux nicht). Bewusst nicht gesendet:
 - `Cross-Origin-Embedder-Policy`: blockiert jedes Bild eines anderen Origins und lohnt sich nur für Cross-Origin-Isolation.
@@ -211,7 +225,7 @@ Header und Nonce wirken für jede Antwort. Eine MiniJinja-Seite ohne Bundler bra
 
 | Variable | Standard | Was sie tut |
 | --- | --- | --- |
-| `CSP_REPORT_ONLY` | `false` | Sendet die Policy als `Content-Security-Policy-Report-Only`: Browser melden, was sie blockieren würde, und blockieren nichts. Sie trägt dann kein `upgrade-insecure-requests`, das Browser dort übergehen. |
+| `CSP_REPORT_ONLY` | `false` | Sendet die Policy als `Content-Security-Policy-Report-Only`: Browser melden, was sie blockieren würde, und blockieren nichts. Sie trägt dann kein `upgrade-insecure-requests`, das Browser dort übergehen. In der Umgebung `production` warnt die Anwendung beim Start im Log, denn die Policy schützt dann nichts. |
 | `HSTS_MAX_AGE` | `63072000` (zwei Jahre) | Wie lange Browser bei HTTPS bleiben. `0` lässt sie es vergessen. |
 | `HSTS_INCLUDE_SUBDOMAINS` | `true` | Auch jede Subdomain bleibt bei HTTPS. **Vor dem ersten Deploy prüfen:** Von einer nackten Domain (`example.com`) ausgeliefert, bindet das jede Subdomain so lange wie `HSTS_MAX_AGE` an HTTPS, auch solche, die du nicht selbst betreibst oder die noch über einfaches HTTP antworten (ein altes Intranet, die Weboberfläche eines Geräts); Browser verweigern sie dann. Von einer Subdomain (`app.example.com`) aus gilt es nur für die Subdomains darunter. Setze es auf `false`, wenn du nicht für alle einstehen kannst. |
 | `HSTS_PRELOAD` | `false` | Fügt `preload` hinzu. Braucht `HSTS_MAX_AGE` von mindestens einem Jahr und `HSTS_INCLUDE_SUBDOMAINS`, sonst startet die Anwendung nicht. Vorher [hstspreload.org](https://hstspreload.org) lesen: Von der Liste herunterzukommen dauert Monate. |

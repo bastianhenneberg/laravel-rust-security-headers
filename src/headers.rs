@@ -133,6 +133,34 @@ pub enum Feature {
 }
 
 impl Feature {
+    /// Every feature, in the order the header lists them.
+    const ALL: [Self; 24] = [
+        Self::Accelerometer,
+        Self::Autoplay,
+        Self::Camera,
+        Self::ClipboardRead,
+        Self::ClipboardWrite,
+        Self::DisplayCapture,
+        Self::EncryptedMedia,
+        Self::Fullscreen,
+        Self::Geolocation,
+        Self::Gyroscope,
+        Self::Hid,
+        Self::IdleDetection,
+        Self::LocalFonts,
+        Self::Magnetometer,
+        Self::Microphone,
+        Self::Midi,
+        Self::Payment,
+        Self::PictureInPicture,
+        Self::PublickeyCredentialsCreate,
+        Self::PublickeyCredentialsGet,
+        Self::ScreenWakeLock,
+        Self::Serial,
+        Self::Usb,
+        Self::XrSpatialTracking,
+    ];
+
     const fn name(self) -> &'static str {
         match self {
             Self::Accelerometer => "accelerometer",
@@ -196,35 +224,9 @@ impl PermissionsPolicy {
             Feature::PublickeyCredentialsCreate,
             Feature::PublickeyCredentialsGet,
         ];
-        let features = [
-            Feature::Accelerometer,
-            Feature::Autoplay,
-            Feature::Camera,
-            Feature::ClipboardRead,
-            Feature::ClipboardWrite,
-            Feature::DisplayCapture,
-            Feature::EncryptedMedia,
-            Feature::Fullscreen,
-            Feature::Geolocation,
-            Feature::Gyroscope,
-            Feature::Hid,
-            Feature::IdleDetection,
-            Feature::LocalFonts,
-            Feature::Magnetometer,
-            Feature::Microphone,
-            Feature::Midi,
-            Feature::Payment,
-            Feature::PictureInPicture,
-            Feature::PublickeyCredentialsCreate,
-            Feature::PublickeyCredentialsGet,
-            Feature::ScreenWakeLock,
-            Feature::Serial,
-            Feature::Usb,
-            Feature::XrSpatialTracking,
-        ];
 
         Self {
-            features: features
+            features: Feature::ALL
                 .into_iter()
                 .map(|feature| {
                     (

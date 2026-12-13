@@ -39,6 +39,14 @@ impl SecurityHeadersConfig {
         Ok(())
     }
 
+    /// What to warn about at boot: `CSP_REPORT_ONLY` in production, where the policy then protects nothing.
+    pub(crate) fn warning(&self, is_production: bool) -> Option<&'static str> {
+        (self.csp_report_only && is_production).then_some(
+            "CSP_REPORT_ONLY=true in production: the Content Security Policy only reports and blocks nothing. Set it \
+             to false once the reports are clean.",
+        )
+    }
+
     pub(crate) fn strict_transport_security(&self) -> String {
         let mut value = format!("max-age={}", self.hsts_max_age);
         if self.hsts_include_subdomains {
@@ -48,5 +56,30 @@ impl SecurityHeadersConfig {
             value.push_str("; preload");
         }
         value
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn reporting_only(csp_report_only: bool) -> SecurityHeadersConfig {
+        SecurityHeadersConfig {
+            csp_report_only,
+            hsts_max_age: ONE_YEAR,
+            hsts_include_subdomains: true,
+            hsts_preload: false,
+        }
+    }
+
+    #[test]
+    fn a_policy_that_only_reports_is_warned_about_in_production_only() {
+        assert!(
+            reporting_only(true)
+                .warning(true)
+                .is_some_and(|warning| warning.contains("CSP_REPORT_ONLY"))
+        );
+        assert_eq!(reporting_only(true).warning(false), None);
+        assert_eq!(reporting_only(false).warning(true), None);
     }
 }

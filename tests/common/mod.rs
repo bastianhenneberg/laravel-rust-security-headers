@@ -31,6 +31,9 @@ pub fn configure_in(base_path: &str, provider: SecurityHeadersServiceProvider) -
                 route.get("/cached", async || {
                     "avatar".with_header("cache-control", "private, max-age=60")
                 });
+                route.get("/own-trial", async || {
+                    "trial".with_header("content-security-policy-report-only", "script-src 'none'")
+                });
                 route.get("/own-policy", async || {
                     "widget".with_headers([
                         ("content-security-policy", "frame-ancestors https://partner.example"),
