@@ -31,8 +31,9 @@ changes in how you use the package.
 
 ### Fixed
 
-- The log of a reported violation replaces control characters and those that turn the direction of text with `�`,
-  so a report can't forge or hide a line, and drops a user name and password from a reported URL.
+- The log of a reported violation replaces control characters, the line and paragraph separators and those that
+  turn the direction of text with `�`, so a report can't forge or hide a line, and drops a user name and password
+  from a reported URL, however long it is: a value is cut to its length only after the URL is reduced.
 
 ## 0.2.2 – 2026-12-12
 

@@ -64,23 +64,26 @@ struct Violation {
 impl Violation {
     fn read(report: &Value) -> Self {
         let field = |names: &[&str]| {
-            let value = names
+            names
                 .iter()
                 .find_map(|name| report.get(*name))
                 .map_or_else(String::new, |value| match value {
                     Value::String(text) => text.clone(),
                     other => other.to_string(),
-                });
-            loggable(&value)
+                })
         };
 
         Self {
-            directive: field(&["effectiveDirective", "effective-directive", "violated-directive"]),
-            blocked: origin(&field(&["blockedURL", "blocked-uri"])),
-            page: first_segment(&field(&["documentURL", "document-uri"])),
-            source: first_segment(&field(&["sourceFile", "source-file"])),
-            line: field(&["lineNumber", "line-number"]),
-            disposition: field(&["disposition"]),
+            directive: loggable(&field(&[
+                "effectiveDirective",
+                "effective-directive",
+                "violated-directive",
+            ])),
+            blocked: loggable(&origin(&field(&["blockedURL", "blocked-uri"]))),
+            page: loggable(&first_segment(&field(&["documentURL", "document-uri"]))),
+            source: loggable(&first_segment(&field(&["sourceFile", "source-file"]))),
+            line: loggable(&field(&["lineNumber", "line-number"])),
+            disposition: loggable(&field(&["disposition"])),
         }
     }
 }
@@ -143,13 +146,19 @@ fn loggable(value: &str) -> String {
         .chars()
         .take(LONGEST_VALUE)
         .map(|character| {
-            if character.is_control() || is_bidi_control(character) {
+            if character.is_control() || is_line_break(character) || is_bidi_control(character) {
                 char::REPLACEMENT_CHARACTER
             } else {
                 character
             }
         })
         .collect()
+}
+
+/// The line and paragraph separators, which aren't control characters but end a line where a log viewer follows
+/// Unicode.
+fn is_line_break(character: char) -> bool {
+    matches!(character, '\u{2028}' | '\u{2029}')
 }
 
 /// The characters Unicode's bidirectional algorithm (UAX #9) takes as explicit formatting: the marks, embeddings,
@@ -225,6 +234,27 @@ mod tests {
     }
 
     #[test]
+    fn a_long_user_name_and_password_never_reach_the_log() {
+        let password = "S".repeat(300);
+        let report = serde_json::json!({
+            "blockedURL": format!("https://ada:{password}@cdn.example.com/x"),
+            "documentURL": format!("https://ada:{password}@example.com/reset-password/tok"),
+        });
+        let violation = Violation::read(&report);
+        assert!(!violation.blocked.contains("SSS"), "{}", violation.blocked);
+        assert!(!violation.page.contains("SSS"), "{}", violation.page);
+    }
+
+    #[test]
+    fn a_long_host_doesnt_push_the_path_into_the_log() {
+        let report = serde_json::json!({
+            "documentURL": format!("https://{}.example.com/reset-password/secrettoken", "a".repeat(185)),
+        });
+        let violation = Violation::read(&report);
+        assert!(!violation.page.contains("secret"), "{}", violation.page);
+    }
+
+    #[test]
     fn a_user_name_and_password_never_reach_the_log() {
         assert_eq!(
             origin("https://ada:secret@cdn.example.com/a?b"),
@@ -243,6 +273,7 @@ mod tests {
             "effectiveDirective": "script-src\nWARN forged line",
             "blockedURL": "https://evil.example\u{202E}moc.elpmaxe",
             "lineNumber": "3\r\u{1b}[31m",
+            "disposition": "enforce\u{2028}WARN forged\u{2029}",
         });
 
         let violation = Violation::read(&report);
@@ -250,5 +281,6 @@ mod tests {
         assert_eq!(violation.directive, "script-src\u{FFFD}WARN forged line");
         assert_eq!(violation.blocked, "https://evil.example\u{FFFD}moc.elpmaxe");
         assert_eq!(violation.line, "3\u{FFFD}\u{FFFD}[31m");
+        assert_eq!(violation.disposition, "enforce\u{FFFD}WARN forged\u{FFFD}");
     }
 }
