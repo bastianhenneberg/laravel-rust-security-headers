@@ -6,12 +6,8 @@ This is a community package. It is not made, maintained or endorsed by Laravel. 
 
 **Early release.** This package is young, and its API may still change before 1.0. Versions follow semver: a change that breaks your code comes with a new minor version (0.x) and a note in CHANGELOG.md. It is already in use in a real application. Report vulnerabilities privately as described in [SECURITY.md](https://github.com/bastianhenneberg/laravel-rust-security-headers/blob/main/SECURITY.md).
 
-```rust,no_run
-# use laravel::Application;
-# use laravel_rust_security_headers::SecurityHeadersServiceProvider;
-# Application::configure().with_providers(|providers| {
+```rust
 providers.add(SecurityHeadersServiceProvider::new());
-# });
 ```
 
 | Header | Value | Standard |
@@ -51,15 +47,13 @@ cargo add laravel-rust-security-headers
 
 ## 2. Register the provider
 
-```rust,no_run
-# use laravel::Application;
+```rust
 use laravel_rust_security_headers::SecurityHeadersServiceProvider;
 
 Application::configure()
     .with_providers(|providers| {
         providers.add(SecurityHeadersServiceProvider::new());
     })
-# ;
 ```
 
 The provider appends `AddSecurityHeaders` to the global middleware (so error pages, `404`s and files from `public/` carry the headers too) and `NoStore` to the `web` group.
@@ -78,12 +72,10 @@ Nothing to connect: every visitor gets the same headers, signed in or not.
 
 `Strict-Transport-Security` and `upgrade-insecure-requests` are only sent when the request came over HTTPS. Behind a load balancer that terminates TLS, the application only knows that when it [trusts the proxy](https://laravel.com/rust/docs/middleware#trusting-proxies):
 
-```rust,no_run
-# laravel::Application::configure()
+```rust
 .with_middleware(|middleware, _| {
     middleware.trust_proxies(["127.0.0.1"]);
 })
-# ;
 ```
 
 Browsers ignore HSTS over plain HTTP anyway (MDN). `includeSubDomains` is on by default, as OWASP recommends; read `HSTS_INCLUDE_SUBDOMAINS` under Configuration before you serve the application from a bare domain. The `local` environment never gets it, so `localhost` isn't pinned to HTTPS for a year.

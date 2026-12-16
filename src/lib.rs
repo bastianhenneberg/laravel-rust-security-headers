@@ -39,6 +39,6 @@ pub use middleware::{AddSecurityHeaders, NoStore};
 pub use policy::{ContentSecurityPolicy, Directive, Source};
 pub use provider::SecurityHeadersServiceProvider;
 
-#[doc = include_str!("../README.md")]
+#[doc = include_str!("../docs/readme-examples.md")]
 #[cfg(doctest)]
-struct ReadmeDoctests;
+struct ReadmeExamples;

@@ -6,12 +6,8 @@ Dies ist ein Community-Paket. Es wird nicht von Laravel gemacht, gepflegt oder e
 
 **Frühe Version.** Dieses Paket ist jung, seine API kann sich bis 1.0 noch ändern. Die Versionen folgen semver: Eine Änderung, die bestehenden Code bricht, kommt mit einer neuen Minor-Version (0.x) und einem Eintrag in CHANGELOG.md. Es ist bereits in einer echten Anwendung im Einsatz. Sicherheitslücken bitte vertraulich melden, wie in [SECURITY.md](https://github.com/bastianhenneberg/laravel-rust-security-headers/blob/main/SECURITY.md) beschrieben.
 
-```rust,no_run
-# use laravel::Application;
-# use laravel_rust_security_headers::SecurityHeadersServiceProvider;
-# Application::configure().with_providers(|providers| {
+```rust
 providers.add(SecurityHeadersServiceProvider::new());
-# });
 ```
 
 | Header | Wert | Standard |
@@ -51,15 +47,13 @@ cargo add laravel-rust-security-headers
 
 ## 2. Provider registrieren
 
-```rust,no_run
-# use laravel::Application;
+```rust
 use laravel_rust_security_headers::SecurityHeadersServiceProvider;
 
 Application::configure()
     .with_providers(|providers| {
         providers.add(SecurityHeadersServiceProvider::new());
     })
-# ;
 ```
 
 Der Provider hängt `AddSecurityHeaders` an die globale Middleware (so tragen auch Fehlerseiten, `404` und Dateien aus `public/` die Header) und `NoStore` an die `web`-Gruppe.
@@ -78,12 +72,10 @@ Nichts anzubinden: Jeder Besucher bekommt dieselben Header, angemeldet oder nich
 
 `Strict-Transport-Security` und `upgrade-insecure-requests` kommen nur, wenn die Anfrage über HTTPS kam. Hinter einem Load Balancer, der TLS beendet, weiß die Anwendung das nur, wenn sie [dem Proxy vertraut](https://laravel.com/rust/docs/middleware#trusting-proxies):
 
-```rust,no_run
-# laravel::Application::configure()
+```rust
 .with_middleware(|middleware, _| {
     middleware.trust_proxies(["127.0.0.1"]);
 })
-# ;
 ```
 
 Über einfaches HTTP ignorieren Browser HSTS ohnehin (MDN). `includeSubDomains` ist standardmäßig an, wie OWASP es empfiehlt; lies `HSTS_INCLUDE_SUBDOMAINS` unter Konfiguration, bevor du die Anwendung von einer nackten Domain auslieferst. Die Umgebung `local` bekommt es nie, damit `localhost` nicht ein Jahr lang an HTTPS gebunden ist.

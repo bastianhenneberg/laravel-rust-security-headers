@@ -9,7 +9,7 @@ repository = "https://github.com/bastianhenneberg/laravel-rust-security-headers"
 readme = "README.md"
 keywords = ["laravel", "security", "csp", "hsts", "headers"]
 categories = ["web-programming", "web-programming::http-server"]
-include = ["/src/**", "/Cargo.toml", "/README.md", "/LICENSE", "/CHANGELOG.md"]
+include = ["/src/**", "/Cargo.toml", "/README.md", "/docs/readme-examples.md", "/LICENSE", "/CHANGELOG.md"]
 
 [dependencies]
 laravel-rust = { version = "0.3.0", default-features = false }
