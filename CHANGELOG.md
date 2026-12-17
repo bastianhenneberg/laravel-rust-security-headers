@@ -4,7 +4,19 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.4.0 – 2026-12-17
+
+The package runs on `laravel-rust` 0.4, which closes several request and WebSocket memory amplification paths.
+
+### Upgrading
+
+This release requires laravel-rust 0.4. Upgrade the application to laravel-rust 0.4 first, as its `docs/upgrade.md`
+describes, and raise this dependency to `0.4` in the same step: an application on laravel-rust 0.4 can't use a package
+built for 0.3. The headers, the policy and the settings stay the same.
+
+### Changed
+
+- Requires `laravel-rust` 0.4.
 
 ### Documentation
 

@@ -36,7 +36,7 @@ Vorbild ist [spatie/laravel-csp](https://github.com/spatie/laravel-csp): Eine Po
 ## Voraussetzungen
 
 - Rust 1.99 oder neuer
-- `laravel-rust` 0.3
+- `laravel-rust` 0.4
 - Keine Datenbank.
 
 ## 1. Installieren
