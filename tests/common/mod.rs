@@ -50,3 +50,13 @@ pub fn configure_in(base_path: &str, provider: SecurityHeadersServiceProvider) -
 pub fn create() -> Application {
     configure(SecurityHeadersServiceProvider::new()).create()
 }
+
+/// Why the application built by `builder` fails to boot.
+pub async fn boot_error(builder: ApplicationBuilder) -> String {
+    builder
+        .create()
+        .boot()
+        .await
+        .expect_err("booting should fail")
+        .to_string()
+}

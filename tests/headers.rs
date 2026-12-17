@@ -145,14 +145,13 @@ async fn allowed_hosts_join_their_directive() {
 
 #[laravel::test]
 async fn an_invalid_host_stops_the_application_from_booting() {
-    let error = common::configure(SecurityHeadersServiceProvider::new().content_security_policy(
-        ContentSecurityPolicy::strict().allow(Directive::ImgSrc, Source::host("https://cdn.example.com; script-src *")),
+    let error = common::boot_error(common::configure(
+        SecurityHeadersServiceProvider::new().content_security_policy(
+            ContentSecurityPolicy::strict()
+                .allow(Directive::ImgSrc, Source::host("https://cdn.example.com; script-src *")),
+        ),
     ))
-    .create()
-    .boot()
-    .await
-    .expect_err("booting should fail")
-    .to_string();
+    .await;
 
     assert!(error.contains("The Content Security Policy is invalid"), "{error}");
     assert!(error.contains("isn't a host source"), "{error}");
@@ -160,14 +159,12 @@ async fn an_invalid_host_stops_the_application_from_booting() {
 
 #[laravel::test]
 async fn an_invalid_hash_stops_the_application_from_booting() {
-    let error = common::configure(SecurityHeadersServiceProvider::new().content_security_policy(
-        ContentSecurityPolicy::strict().allow(Directive::StyleSrc, Source::sha256("not-a-hash")),
+    let error = common::boot_error(common::configure(
+        SecurityHeadersServiceProvider::new().content_security_policy(
+            ContentSecurityPolicy::strict().allow(Directive::StyleSrc, Source::sha256("not-a-hash")),
+        ),
     ))
-    .create()
-    .boot()
-    .await
-    .expect_err("booting should fail")
-    .to_string();
+    .await;
 
     assert!(error.contains("isn't a base64-encoded SHA-256 hash"), "{error}");
 }
@@ -330,13 +327,11 @@ async fn hsts_follows_the_configuration() {
 
 #[laravel::test]
 async fn preload_without_its_requirements_stops_the_application_from_booting() {
-    let error = common::configure(SecurityHeadersServiceProvider::new())
-        .with_envs([("HSTS_MAX_AGE", "86400"), ("HSTS_PRELOAD", "true")])
-        .create()
-        .boot()
-        .await
-        .expect_err("booting should fail")
-        .to_string();
+    let error = common::boot_error(
+        common::configure(SecurityHeadersServiceProvider::new())
+            .with_envs([("HSTS_MAX_AGE", "86400"), ("HSTS_PRELOAD", "true")]),
+    )
+    .await;
 
     assert!(error.contains("HSTS_PRELOAD needs"), "{error}");
 }

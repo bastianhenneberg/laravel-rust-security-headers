@@ -2,6 +2,7 @@
 
 #![cfg(test)]
 
+#[expect(dead_code, reason = "the shared test application; this file takes only part of it")]
 mod common;
 
 use laravel::testing::prelude::*;

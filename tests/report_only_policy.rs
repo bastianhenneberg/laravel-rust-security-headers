@@ -134,12 +134,7 @@ async fn a_policy_to_try_of_the_response_keeps_the_enforced_one_without_one_to_t
 }
 
 async fn boot_error(provider: SecurityHeadersServiceProvider) -> String {
-    common::configure(provider)
-        .create()
-        .boot()
-        .await
-        .expect_err("booting should fail")
-        .to_string()
+    common::boot_error(common::configure(provider)).await
 }
 
 // A policy that reports to no one changes nothing, so it can't be left without the address.
