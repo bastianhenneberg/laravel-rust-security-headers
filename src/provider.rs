@@ -14,6 +14,13 @@ use crate::reports;
 /// The largest report body the report address reads. A browser's report is about a kilobyte.
 const LARGEST_REPORT: usize = 16 * 1024;
 
+/// The requests a minute the report address takes from one client.
+const REPORTS_PER_CLIENT: u32 = 60;
+
+/// The requests a minute the report address takes from all clients together, so that many of them can't fill the log:
+/// a request logs several violations. A client's requests over its own limit don't count here.
+const REPORTS_IN_ALL: u32 = 600;
+
 /// Adds the security headers to every response and `no-store` to the `web` group's.
 ///
 /// ```
@@ -124,7 +131,9 @@ impl SecurityHeadersServiceProvider {
 
     /// Have browsers report every violation of the Content Security Policy to `POST /csp-reports` in the `api`
     /// group, under its prefix (`/api/csp-reports` by default), which logs it (see [`reports::store`]). The address
-    /// takes at most 16 KB per report and 60 reports a minute per client.
+    /// takes at most 16 KB per report, 60 reports a minute per client and 600 a minute from all clients together.
+    /// Whoever sends 600 a minute keeps genuine reports out for that minute: the log hints at what is blocked, it
+    /// doesn't record all of it.
     #[must_use]
     pub fn report_violations(mut self) -> Self {
         self.report_violations = true;
@@ -181,7 +190,8 @@ impl ServiceProvider for SecurityHeadersServiceProvider {
                 route
                     .post("/csp-reports", reports::store)
                     .middleware(LimitBody::bytes(LARGEST_REPORT))
-                    .middleware(Throttle::per_minute(60).bucket("csp-reports"));
+                    .middleware(Throttle::per_minute(REPORTS_PER_CLIENT).bucket("csp-reports"))
+                    .middleware(Throttle::per_minute(REPORTS_IN_ALL).bucket("csp-reports-all").global());
             });
         }
     }

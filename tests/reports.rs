@@ -88,6 +88,29 @@ async fn a_large_body_is_refused(app: Application) {
 }
 
 #[laravel::test(app = create)]
+async fn many_clients_together_are_throttled_as_well(app: Application) {
+    let report = |client: usize| {
+        app.post("/api/csp-reports")
+            .header("x-forwarded-for", format!("10.0.{}.{}", client / 256, client % 256))
+            .header("content-type", "application/csp-report")
+            .body(REPORT_URI)
+    };
+    let mut taken = 0;
+    let refused = loop {
+        let response = report(taken).await;
+        if response.status() != 204 {
+            break response;
+        }
+        taken += 1;
+        assert!(taken < 700, "no request was refused");
+    };
+
+    refused.assert_status(429);
+    // The limit gives one request back every tenth of a second, so a few more get through while the test runs.
+    assert!(taken >= 600, "only {taken} requests were taken");
+}
+
+#[laravel::test(app = create)]
 async fn a_flood_of_reports_is_throttled(app: Application) {
     for _ in 0..60 {
         app.post("/api/csp-reports")

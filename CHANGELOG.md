@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- The report address takes at most 600 requests a minute from all clients together, besides 60 from each: many
+  clients could each send their share and fill the log with up to 1,200 warnings a minute apiece. Above either limit
+  it answers `429`, as it did for one client before, and the browser drops the report; nothing reaches the log.
+  Whoever sends 600 requests a minute, from ten addresses or from one machine with many IPv6 addresses, keeps
+  genuine reports out for that minute too. The limits are fixed.
+
 ## 0.4.0 – 2026-12-17
 
 The package runs on `laravel-rust` 0.4, which closes several request and WebSocket memory amplification paths.
