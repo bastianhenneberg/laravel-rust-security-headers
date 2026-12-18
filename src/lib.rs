@@ -1,9 +1,12 @@
 //! Browser security headers for Laravel for Rust applications.
 //!
-//! Early release: the API may still change before 1.0. Versions follow semver, so a change that breaks your code
-//! comes with a new minor version (0.x) and a note in CHANGELOG.md. It is already in use in a real application.
-//! Report vulnerabilities privately as described in [SECURITY.md].
+//! This is a community package. It is not made, maintained or endorsed by Laravel.
 //!
+//! Early and moving with Laravel for Rust (0.x). A minor version can break your code; every break is listed in the
+//! [CHANGELOG] with the steps to upgrade. Security fixes go to the latest minor version: report a vulnerability
+//! privately as described in [SECURITY.md].
+//!
+//! [CHANGELOG]: https://github.com/bastianhenneberg/laravel-rust-security-headers/blob/main/CHANGELOG.md
 //! [SECURITY.md]: https://github.com/bastianhenneberg/laravel-rust-security-headers/blob/main/SECURITY.md
 //!
 //! One provider sends a strict Content Security Policy with a fresh nonce for every request, for scripts and styles
@@ -19,9 +22,11 @@
 //! # }
 //! ```
 //!
-//! The nonce reaches templates as `{{ csp_nonce() }}`, and `vite(..)` writes it on the tags it emits. See the
-//! README for the template and the few lines of frontend code a React and Inertia application adds.
-
+//! The nonce reaches templates as `{{ csp_nonce() }}`, and `vite(..)` writes it on the tags it emits. The sections
+//! below set the package up step by step, with the template and the few lines of frontend code a React and Inertia
+//! application adds, and then say what each header does.
+//!
+#![doc = include_str!("../docs/guide.md")]
 #![warn(missing_docs, missing_debug_implementations)]
 
 mod config;
