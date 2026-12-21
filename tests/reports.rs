@@ -111,6 +111,25 @@ async fn many_clients_together_are_throttled_as_well(app: Application) {
 }
 
 #[laravel::test(app = create)]
+async fn one_client_flooding_leaves_the_limit_for_all_to_the_others(app: Application) {
+    app.freeze_time();
+    let report = |client: &'static str| {
+        app.post("/api/csp-reports")
+            .header("x-forwarded-for", client)
+            .header("content-type", "application/csp-report")
+            .body(REPORT_URI)
+    };
+
+    for sent in 0..700 {
+        let expected = if sent < 60 { 204 } else { 429 };
+        report("10.0.0.1").await.assert_status(expected);
+    }
+
+    // The flood's refused requests never counted towards the limit for all clients together.
+    report("10.0.0.2").await.assert_no_content();
+}
+
+#[laravel::test(app = create)]
 async fn a_flood_of_reports_is_throttled(app: Application) {
     for _ in 0..60 {
         app.post("/api/csp-reports")
