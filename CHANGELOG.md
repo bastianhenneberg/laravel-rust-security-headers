@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.5.0 – 2026-12-23
+
+The package runs on `laravel-rust` 0.5. Nothing else changes: the headers, the nonce and the report address stay the
+same.
+
+### Upgrading
+
+This release requires laravel-rust 0.5. Upgrade the application to laravel-rust 0.5 first, as its `docs/upgrade.md`
+describes, and raise this dependency to `0.5` in the same step: an application on laravel-rust 0.5 can't use a package
+built for 0.4. Nothing else changes in the application.
+
 ## 0.4.2 – 2026-12-18
 
 ### Documentation

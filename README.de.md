@@ -30,7 +30,7 @@ Keine Datenbank, keine Tabellen, keine Features zur Auswahl.
 
 ## Schnellstart
 
-Laravel for Rust 0.4 · Rust 1.99. Du brauchst keine Datenbank, und ein Root-Template für die Nonce.
+Laravel for Rust 0.5 · Rust 1.99. Du brauchst keine Datenbank, und ein Root-Template für die Nonce.
 
 ```sh
 cargo add laravel-rust-security-headers
@@ -76,7 +76,7 @@ Konfiguration.
 
 ## Warum dieses Paket und nicht spatie-laravel-csp oder die Header des Frameworks
 
-Laravel for Rust 0.4 sendet `X-Frame-Options: SAMEORIGIN` und `X-Content-Type-Options: nosniff` mit jeder Antwort und
+Laravel for Rust 0.5 sendet `X-Frame-Options: SAMEORIGIN` und `X-Content-Type-Options: nosniff` mit jeder Antwort und
 hält in Templates einen Platz für eine Nonce bereit, sendet aber für seine Seiten keine Content Security Policy. Dieses
 Paket gibt seine Nonce an `csp_nonce()` und `vite(..)` des Frameworks und lässt sein `nosniff` stehen.
 

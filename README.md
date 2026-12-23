@@ -29,7 +29,7 @@ No database, no tables, no features to pick.
 
 ## Quick start
 
-Laravel for Rust 0.4 · Rust 1.99. You need no database, and a root template for the nonce.
+Laravel for Rust 0.5 · Rust 1.99. You need no database, and a root template for the nonce.
 
 ```sh
 cargo add laravel-rust-security-headers
@@ -74,7 +74,7 @@ standard, and shows the few lines a React and Inertia frontend needs, hashes, re
 
 ## Why this and not spatie-laravel-csp or the framework's own
 
-Laravel for Rust 0.4 sends `X-Frame-Options: SAMEORIGIN` and `X-Content-Type-Options: nosniff` on every response, and
+Laravel for Rust 0.5 sends `X-Frame-Options: SAMEORIGIN` and `X-Content-Type-Options: nosniff` on every response, and
 keeps a place for a nonce in templates, but sends no Content Security Policy for its pages. This package hands its
 nonce to the framework's `csp_nonce()` and `vite(..)`, and keeps its `nosniff`.
 
