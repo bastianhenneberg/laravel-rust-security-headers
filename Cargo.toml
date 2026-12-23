@@ -13,7 +13,7 @@ categories = ["web-programming", "web-programming::http-server"]
 include = ["/src/**", "/Cargo.toml", "/README.md", "/docs/guide.md", "/docs/readme-examples.md", "/LICENSE", "/CHANGELOG.md"]
 
 [dependencies]
-laravel-rust = { version = "0.4.0", default-features = false }
+laravel-rust = { version = "0.5.0", default-features = false }
 # These come with the framework already: getrandom for the nonce, as an error where the framework's random string
 # would panic, hex to write it, serde_json to read the reports browsers send, tokio's file system to look for Vite's
 # hot file without blocking the request, tracing to log a report.
