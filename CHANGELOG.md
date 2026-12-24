@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.5.1 – 2026-12-24
+
+### Changed
+
+- The report address logs only reports that say what was violated, blocked or where. A body without any of it
+  logged an empty warning before; it is still answered with `204`.
+
+### Documentation
+
+- An IPv6 client counts by its /64 at the report address, not by its single address: laravel-rust 0.5 limits requests
+  that way, so 0.5.0 did too, and its notes didn't say so. The 60 requests a minute are for the whole network.
+- The guide says that a secret in the first segment of a path, such as with a route `/{token}`, reaches the log.
+
+### Upgrading
+
+Nothing to change.
+
 ## 0.5.0 – 2026-12-23
 
 The package runs on `laravel-rust` 0.5. Nothing else changes: the headers, the nonce and the report address stay the
