@@ -14,7 +14,8 @@ const LONGEST_VALUE: usize = 200;
 /// Takes both report formats: `application/csp-report` from `report-uri` (Firefox, Safari) and
 /// `application/reports+json` from the Reporting API's `report-to` (Chromium). A path may hold a secret, like the
 /// token of a password reset link, so the log keeps of the page only its first path segment
-/// (`https://example.com/reset-password/…`) and of a blocked URL only its origin.
+/// (`https://example.com/reset-password/…`) and of a blocked URL only its origin. A route with the secret in that first
+/// segment, such as `/{token}`, would still log it. A report without a violation in it logs nothing.
 ///
 /// # Errors
 ///
@@ -31,20 +32,21 @@ pub async fn store(request: Request) -> laravel::Result<NoContent> {
     let reports: Vec<Value> = match media_type.as_str() {
         "application/csp-report" => {
             let body: Value = request.json()?;
-            vec![body.get("csp-report").cloned().unwrap_or(Value::Null)]
+            body.get("csp-report").cloned().into_iter().collect()
         }
         "application/reports+json" => {
             let body: Vec<Value> = request.json()?;
             body.into_iter()
                 .filter(|report| report.get("type").and_then(Value::as_str) == Some("csp-violation"))
-                .map(|report| report.get("body").cloned().unwrap_or(Value::Null))
+                .filter_map(|report| report.get("body").cloned())
                 .collect()
         }
         _ => laravel::abort!(415),
     };
 
-    for report in reports.iter().take(MOST_REPORTS) {
-        log(report);
+    let violations = reports.iter().map(Violation::read).filter(Violation::is_told);
+    for violation in violations.take(MOST_REPORTS) {
+        log(&violation);
     }
 
     Ok(NoContent)
@@ -69,6 +71,7 @@ impl Violation {
                 .find_map(|name| report.get(*name))
                 .map_or_else(String::new, |value| match value {
                     Value::String(text) => text.clone(),
+                    Value::Null => String::new(),
                     other => other.to_string(),
                 })
         };
@@ -86,10 +89,14 @@ impl Violation {
             disposition: loggable(&field(&["disposition"])),
         }
     }
+
+    /// Whether the report says what was violated, what was blocked or where; one that doesn't would only fill the log.
+    fn is_told(&self) -> bool {
+        !(self.directive.is_empty() && self.blocked.is_empty() && self.page.is_empty())
+    }
 }
 
-fn log(report: &Value) {
-    let violation = Violation::read(report);
+fn log(violation: &Violation) {
     tracing::warn!(
         directive = %violation.directive,
         blocked = %violation.blocked,
@@ -226,6 +233,25 @@ mod tests {
 
         assert_eq!(Violation::read(&reporting_api), expected);
         assert_eq!(Violation::read(&report_uri), expected);
+    }
+
+    #[test]
+    fn a_report_that_names_no_violation_isnt_told() {
+        for empty in [
+            Value::Null,
+            serde_json::json!({}),
+            serde_json::json!("text"),
+            serde_json::json!({ "blockedURL": null, "lineNumber": 3 }),
+        ] {
+            assert!(!Violation::read(&empty).is_told(), "{empty}");
+        }
+        for report in [
+            serde_json::json!({ "blocked-uri": "inline" }),
+            serde_json::json!({ "effectiveDirective": "style-src-elem" }),
+            serde_json::json!({ "documentURL": "https://example.com/" }),
+        ] {
+            assert!(Violation::read(&report).is_told(), "{report}");
+        }
     }
 
     #[test]

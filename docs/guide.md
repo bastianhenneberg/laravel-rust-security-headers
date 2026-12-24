@@ -169,11 +169,14 @@ The policy then names `POST /csp-reports` in the `api` group, under its prefix (
 HTTPS and then ignores `report-uri`, so over plain HTTP the policy names only `report-uri`. The handler takes both
 report formats, logs each violation as a `tracing` warning and answers `204`. It reads at most 16 KB a report, 60
 requests to it a minute per client and 600 a minute from all clients together, so that many clients can't fill the log
-either. Above either limit it answers `429`, and the browser drops the report. That cap can also keep genuine reports
-out: an attacker who sends 600 requests a minute, from ten addresses or from one machine with many IPv6 addresses, uses
-it up, and the reports of that minute are lost. The limits are fixed, so read the log as a hint of what is blocked, not
-as a complete record. A path may hold a secret, like the token of a password reset link, so the log keeps only the first
-path segment of the page (`/reset-password/…`) and only the origin of a blocked URL, without a user name and password.
+either. An IPv6 client counts by its /64, the block one connection usually gets, so a machine doesn't become many
+clients by changing its address within it. Above either limit it answers `429`, and the browser drops the report. That
+cap can also keep genuine reports out: an attacker who sends 600 requests a minute from ten IPv4 addresses, or from ten
+IPv6 networks of that size, uses it up, and the reports of that minute are lost. The limits are fixed, so read the log
+as a hint of what is blocked, not as a complete record. A path may hold a secret, like the token of a password reset
+link, so the log keeps only the first path segment of the page (`/reset-password/…`) and only the origin of a blocked
+URL, without a user name and password. A route with the secret in its first segment, such as `/{token}`, would still log
+it: put a fixed segment before it.
 What a browser reports is the sender's text: the log replaces control characters, line separators and those that turn
 the direction of text with `�`, so a report can't forge or hide a line.
 

@@ -131,7 +131,8 @@ impl SecurityHeadersServiceProvider {
 
     /// Have browsers report every violation of the Content Security Policy to `POST /csp-reports` in the `api`
     /// group, under its prefix (`/api/csp-reports` by default), which logs it (see [`reports::store`]). The address
-    /// takes at most 16 KB per report, 60 reports a minute per client and 600 a minute from all clients together.
+    /// takes at most 16 KB per report, 60 reports a minute per client, an IPv6 client counted by its /64, and 600 a
+    /// minute from all clients together.
     /// Whoever sends 600 a minute keeps genuine reports out for that minute: the log hints at what is blocked, it
     /// doesn't record all of it.
     #[must_use]

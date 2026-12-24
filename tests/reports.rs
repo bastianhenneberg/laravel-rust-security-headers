@@ -89,25 +89,19 @@ async fn a_large_body_is_refused(app: Application) {
 
 #[laravel::test(app = create)]
 async fn many_clients_together_are_throttled_as_well(app: Application) {
+    // The limit gives one request back every tenth of a second.
+    app.freeze_time();
     let report = |client: usize| {
         app.post("/api/csp-reports")
             .header("x-forwarded-for", format!("10.0.{}.{}", client / 256, client % 256))
             .header("content-type", "application/csp-report")
             .body(REPORT_URI)
     };
-    let mut taken = 0;
-    let refused = loop {
-        let response = report(taken).await;
-        if response.status() != 204 {
-            break response;
-        }
-        taken += 1;
-        assert!(taken < 700, "no request was refused");
-    };
+    for client in 0..600 {
+        report(client).await.assert_no_content();
+    }
 
-    refused.assert_status(429);
-    // The limit gives one request back every tenth of a second, so a few more get through while the test runs.
-    assert!(taken >= 600, "only {taken} requests were taken");
+    report(600).await.assert_status(429);
 }
 
 #[laravel::test(app = create)]
@@ -129,8 +123,28 @@ async fn one_client_flooding_leaves_the_limit_for_all_to_the_others(app: Applica
     report("10.0.0.2").await.assert_no_content();
 }
 
+// One connection usually gets a whole /64, so addresses within one are one client.
+#[laravel::test(app = create)]
+async fn an_ipv6_client_is_counted_by_its_network(app: Application) {
+    app.freeze_time();
+    let report = |client: String| {
+        app.post("/api/csp-reports")
+            .header("x-forwarded-for", client)
+            .header("content-type", "application/csp-report")
+            .body(REPORT_URI)
+    };
+
+    for host in 1..=60 {
+        report(format!("2001:db8:1:1::{host:x}")).await.assert_no_content();
+    }
+
+    report("2001:db8:1:1:ffff::1".to_owned()).await.assert_status(429);
+    report("2001:db8:1:2::1".to_owned()).await.assert_no_content();
+}
+
 #[laravel::test(app = create)]
 async fn a_flood_of_reports_is_throttled(app: Application) {
+    app.freeze_time();
     for _ in 0..60 {
         app.post("/api/csp-reports")
             .header("content-type", "application/csp-report")
