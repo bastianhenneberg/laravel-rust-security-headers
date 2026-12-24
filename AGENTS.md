@@ -36,6 +36,7 @@ Load the relevant skill under `.agents/skills/` (Claude Code finds them through 
   (`scripts/docs-path.mjs`), structure and Rust style. Never guess a Laravel for Rust API from
   Laravel for PHP.
 - `testing-laravel-rust-apps` — the test application and its assertions.
+- `ai-sdk` — agents, tools and embeddings with `laravel::ai`; this crate uses none of it so far.
 - `rust-best-practices` — general Rust: borrowing, errors, clippy, docs.
 
 When skills disagree, the Laravel for Rust skills win for anything the framework covers.
