@@ -8,6 +8,7 @@ use laravel::config::Section;
 /// Read from the environment; an application may also change it in `with_config` with
 /// `config.section_mut::<SecurityHeadersConfig>()`.
 #[derive(Clone, Debug, Section)]
+#[non_exhaustive]
 pub struct SecurityHeadersConfig {
     /// `CSP_REPORT_ONLY`: send the policy as `Content-Security-Policy-Report-Only`, so browsers report what it
     /// would block and block nothing. For rolling a policy out; `false` by default.
