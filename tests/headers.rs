@@ -362,6 +362,25 @@ async fn vites_dev_server_may_connect_while_it_runs() {
 }
 
 #[laravel::test]
+async fn images_and_fonts_may_come_from_the_asset_url() {
+    let with = |envs: &'static [(&'static str, &'static str)]| {
+        common::configure(SecurityHeadersServiceProvider::new())
+            .with_envs(envs.iter().copied())
+            .create()
+    };
+
+    let elsewhere = policy_of(&with(&[("ASSET_URL", "https://cdn.example.com/app")]).get("/page").await);
+    assert!(
+        elsewhere.contains("img-src 'self' data: https://cdn.example.com; font-src 'self' https://cdn.example.com;"),
+        "{elsewhere}"
+    );
+    assert_eq!(elsewhere.matches("cdn.example.com").count(), 2, "{elsewhere}");
+
+    let own = policy_of(&with(&[]).get("/page").await);
+    assert!(own.contains("img-src 'self' data:; font-src 'self';"), "{own}");
+}
+
+#[laravel::test]
 async fn without_debug_mode_the_hot_file_is_ignored() {
     let app = common::configure_in(
         &format!("{}/tests/fixtures/vite", env!("CARGO_MANIFEST_DIR")),

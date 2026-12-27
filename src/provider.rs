@@ -179,6 +179,7 @@ impl ServiceProvider for SecurityHeadersServiceProvider {
             cross_origin_opener_policy: self.cross_origin_opener_policy,
             cross_origin_resource_policy: self.cross_origin_resource_policy,
             is_local: config.app.env.is_local(),
+            asset_url: config.app.asset_url.as_deref(),
             vite_hot_file: config.app.debug.then(|| config.app.public_path("hot")),
         });
 

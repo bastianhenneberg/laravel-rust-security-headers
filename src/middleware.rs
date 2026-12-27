@@ -51,6 +51,7 @@ pub(crate) struct Settings<'a> {
     pub cross_origin_opener_policy: CrossOriginOpenerPolicy,
     pub cross_origin_resource_policy: CrossOriginResourcePolicy,
     pub is_local: bool,
+    pub asset_url: Option<&'a str>,
     pub vite_hot_file: Option<PathBuf>,
 }
 
@@ -62,10 +63,16 @@ impl AddSecurityHeaders {
             _ => None,
         };
 
+        let assets = settings.asset_url.and_then(Source::of_assets);
+        let with_assets = |policy: &ContentSecurityPolicy| match &assets {
+            Some(assets) => policy.with_assets_from(assets),
+            None => policy.clone(),
+        };
+
         Self {
             headers: Arc::new(Headers {
-                policy: settings.policy.clone(),
-                report_only_policy: settings.report_only_policy.cloned(),
+                policy: with_assets(settings.policy),
+                report_only_policy: settings.report_only_policy.map(with_assets),
                 report_only: settings.config.csp_report_only,
                 report_violations: settings.report_violations,
                 strict_transport_security: (!settings.is_local).then(|| settings.config.strict_transport_security()),

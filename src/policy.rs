@@ -111,6 +111,20 @@ impl Source {
         Self::Sha256(hash.into())
     }
 
+    /// The origin of `asset_url`, the `ASSET_URL` that built files are linked at. `None` for a path on the own origin,
+    /// and for a host a policy can't name.
+    pub(crate) fn of_assets(asset_url: &str) -> Option<Self> {
+        let (scheme, rest) = asset_url.split_once("//")?;
+        let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+        let origin = if scheme.is_empty() {
+            Self::host(host)
+        } else {
+            Self::host(format!("{scheme}//{host}"))
+        };
+
+        origin.check().is_ok().then_some(origin)
+    }
+
     pub(crate) fn check(&self) -> Result<(), String> {
         match self {
             Self::Host(host) if !is_host_source(host) => Err(format!("`{host}` isn't a host source")),
@@ -234,6 +248,18 @@ impl ContentSecurityPolicy {
         policy
     }
 
+    /// The policy for built files that come from another origin: images and fonts may come from `assets` wherever they
+    /// may come from the page's own origin. Scripts and stylesheets need no source, as `vite(..)` gives their tags the
+    /// nonce.
+    pub(crate) fn with_assets_from(&self, assets: &Source) -> Self {
+        let own_files: Vec<Directive> = [Directive::ImgSrc, Directive::FontSrc]
+            .into_iter()
+            .filter(|directive| self.sources(*directive).contains(&Source::SelfOrigin))
+            .collect();
+
+        self.with_sources(&own_files, std::slice::from_ref(assets))
+    }
+
     pub(crate) fn render(&self, nonce: &str) -> String {
         let mut out = String::new();
         for (directive, sources) in &self.directives {
@@ -324,6 +350,38 @@ mod tests {
     fn allowing_a_source_twice_lists_it_once() {
         let policy = ContentSecurityPolicy::strict().allow(Directive::ImgSrc, Source::Data);
         assert_eq!(policy.sources(Directive::ImgSrc), [Source::SelfOrigin, Source::Data]);
+    }
+
+    #[test]
+    fn the_asset_url_gives_its_origin() {
+        for (asset_url, origin) in [
+            ("https://cdn.example.com", Some("https://cdn.example.com")),
+            (
+                "https://cdn.example.com:8443/app/v2?x",
+                Some("https://cdn.example.com:8443"),
+            ),
+            ("//cdn.example.com/app", Some("cdn.example.com")),
+            ("/assets", None),
+            ("", None),
+            ("https://", None),
+            ("https://cdn.example.com;script-src", None),
+        ] {
+            assert_eq!(Source::of_assets(asset_url), origin.map(Source::host), "{asset_url}");
+        }
+    }
+
+    #[test]
+    fn assets_from_elsewhere_open_only_what_takes_the_own_files() {
+        let policy = ContentSecurityPolicy::strict()
+            .allow(Directive::FontSrc, Source::None)
+            .with_assets_from(&Source::host("https://cdn.example.com"));
+
+        assert!(
+            policy
+                .sources(Directive::ImgSrc)
+                .contains(&Source::host("https://cdn.example.com"))
+        );
+        assert_eq!(policy.sources(Directive::FontSrc), [Source::None]);
     }
 
     #[test]

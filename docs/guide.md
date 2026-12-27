@@ -156,6 +156,17 @@ In debug mode, while `public/hot` exists, Vite's origin joins `img-src`, `font-s
 origin `connect-src`. Scripts need nothing: the dev server's entry script carries the nonce, and `'strict-dynamic'`
 trusts what it loads.
 
+## Assets from a CDN
+
+With `ASSET_URL=https://cdn.example.com`, `vite(..)` links the built files there. Its origin then joins `img-src` and
+`font-src`, in every policy that allows `'self'` there. Scripts and stylesheets need nothing: their tags carry the nonce.
+Allow other files from there yourself, such as videos with `Directive::MediaSrc`.
+
+The browser also asks the CDN. It has to answer with `Access-Control-Allow-Origin` for your application, or module scripts
+and fonts don't load. If it fetches the files from your application, it may pass on this package's
+`Cross-Origin-Resource-Policy: same-origin`, and browsers then refuse images from it: have the CDN replace that header
+with `cross-origin`.
+
 # Reporting violations
 
 ```rust
