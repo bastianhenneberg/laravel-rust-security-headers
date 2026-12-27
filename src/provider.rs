@@ -129,8 +129,8 @@ impl SecurityHeadersServiceProvider {
         self
     }
 
-    /// Have browsers report every violation of the Content Security Policy to `POST /csp-reports` in the `api`
-    /// group, under its prefix (`/api/csp-reports` by default), which logs it (see [`reports::store`]). The address
+    /// Have browsers report every violation of the Content Security Policy to `POST /csp-reports`, which logs it
+    /// (see [`reports::store`]). The address runs in no middleware group, so it needs no session and no CSRF token. It
     /// takes at most 16 KB per report, 60 reports a minute per client, an IPv6 client counted by its /64, and 600 a
     /// minute from all clients together.
     /// Whoever sends 600 a minute keeps genuine reports out for that minute: the log hints at what is blocked, it
@@ -187,7 +187,9 @@ impl ServiceProvider for SecurityHeadersServiceProvider {
         });
 
         if self.report_violations {
-            app.routing().api(|route| {
+            // Outside the groups: a browser sends the session's cookie along but no CSRF token, which
+            // `stateful_api()` on the `api` group would refuse.
+            app.routing().routes(|route| {
                 route
                     .post("/csp-reports", reports::store)
                     .middleware(LimitBody::bytes(LARGEST_REPORT))

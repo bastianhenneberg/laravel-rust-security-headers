@@ -164,7 +164,8 @@ use laravel_rust_security_headers::SecurityHeadersServiceProvider;
 let provider = SecurityHeadersServiceProvider::new().report_violations();
 ```
 
-The policy then names `POST /csp-reports` in the `api` group, under its prefix (`/api/csp-reports` by default): as
+The policy then names `POST /csp-reports`, which runs in no middleware group: a browser reports with the session's cookie
+but without a CSRF token, which the `web` group, and the `api` group with `stateful_api()`, would refuse. It is named as
 `report-uri`, and on HTTPS also through `Reporting-Endpoints` as `report-to`. Chromium delivers to `report-to` only over
 HTTPS and then ignores `report-uri`, so over plain HTTP the policy names only `report-uri`. The handler takes both
 report formats, logs each violation as a `tracing` warning and answers `204`. It reads at most 16 KB a report, 60
@@ -232,7 +233,7 @@ page's console (`bluetooth` and `web-share` are unknown on Linux). Not sent on p
 
 | Method | Path | When |
 | --- | --- | --- |
-| `POST` | `/csp-reports` in the `api` group, so `/api/csp-reports` with the default prefix | with `report_violations()` |
+| `POST` | `/csp-reports`, in no middleware group | with `report_violations()` |
 
 # Without Inertia
 

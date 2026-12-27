@@ -40,7 +40,7 @@ async fn the_stricter_policy_is_sent_beside_the_enforced_one_and_only_reports(ap
     let response = app.get("/page").header("x-forwarded-proto", "https").await;
 
     let nonce = response.text();
-    let report = "report-uri https://localhost/api/csp-reports; report-to csp-endpoint";
+    let report = "report-uri https://localhost/csp-reports; report-to csp-endpoint";
     let enforced = values(&response, "content-security-policy");
     assert_eq!(enforced.len(), 1);
     assert_eq!(

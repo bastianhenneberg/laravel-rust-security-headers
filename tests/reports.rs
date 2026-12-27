@@ -21,13 +21,10 @@ async fn the_policy_names_where_to_report(app: Application) {
 
     let policy = response.header("content-security-policy").expect("a policy");
     assert!(
-        policy.ends_with("; report-uri https://localhost/api/csp-reports; report-to csp-endpoint"),
+        policy.ends_with("; report-uri https://localhost/csp-reports; report-to csp-endpoint"),
         "{policy}"
     );
-    response.assert_header(
-        "reporting-endpoints",
-        "csp-endpoint=\"https://localhost/api/csp-reports\"",
-    );
+    response.assert_header("reporting-endpoints", "csp-endpoint=\"https://localhost/csp-reports\"");
 }
 
 // Chromium delivers to `report-to` only over HTTPS and then ignores `report-uri`.
@@ -37,7 +34,7 @@ async fn over_http_only_report_uri_is_named(app: Application) {
 
     let policy = response.header("content-security-policy").expect("a policy");
     assert!(
-        policy.ends_with("; report-uri http://localhost/api/csp-reports"),
+        policy.ends_with("; report-uri http://localhost/csp-reports"),
         "{policy}"
     );
     response.assert_header_missing("reporting-endpoints");
@@ -45,12 +42,12 @@ async fn over_http_only_report_uri_is_named(app: Application) {
 
 #[laravel::test(app = create)]
 async fn both_report_formats_are_taken(app: Application) {
-    app.post("/api/csp-reports")
+    app.post("/csp-reports")
         .header("content-type", "application/csp-report")
         .body(REPORT_URI)
         .await
         .assert_no_content();
-    app.post("/api/csp-reports")
+    app.post("/csp-reports")
         .header("content-type", "application/reports+json")
         .body(REPORTING_API)
         .await
@@ -59,7 +56,7 @@ async fn both_report_formats_are_taken(app: Application) {
 
 #[laravel::test(app = create)]
 async fn another_content_type_is_refused(app: Application) {
-    app.post("/api/csp-reports")
+    app.post("/csp-reports")
         .header("content-type", "text/plain")
         .body(REPORT_URI)
         .await
@@ -68,7 +65,7 @@ async fn another_content_type_is_refused(app: Application) {
 
 #[laravel::test(app = create)]
 async fn a_body_that_isnt_json_is_refused(app: Application) {
-    app.post("/api/csp-reports")
+    app.post("/csp-reports")
         .header("content-type", "application/csp-report")
         .body("not json")
         .await
@@ -77,7 +74,7 @@ async fn a_body_that_isnt_json_is_refused(app: Application) {
 
 #[laravel::test(app = create)]
 async fn a_large_body_is_refused(app: Application) {
-    app.post("/api/csp-reports")
+    app.post("/csp-reports")
         .header("content-type", "application/csp-report")
         .body(format!(
             r#"{{"csp-report": {{"blocked-uri": "{}"}}}}"#,
@@ -92,7 +89,7 @@ async fn many_clients_together_are_throttled_as_well(app: Application) {
     // The limit gives one request back every tenth of a second.
     app.freeze_time();
     let report = |client: usize| {
-        app.post("/api/csp-reports")
+        app.post("/csp-reports")
             .header("x-forwarded-for", format!("10.0.{}.{}", client / 256, client % 256))
             .header("content-type", "application/csp-report")
             .body(REPORT_URI)
@@ -108,7 +105,7 @@ async fn many_clients_together_are_throttled_as_well(app: Application) {
 async fn one_client_flooding_leaves_the_limit_for_all_to_the_others(app: Application) {
     app.freeze_time();
     let report = |client: &'static str| {
-        app.post("/api/csp-reports")
+        app.post("/csp-reports")
             .header("x-forwarded-for", client)
             .header("content-type", "application/csp-report")
             .body(REPORT_URI)
@@ -128,7 +125,7 @@ async fn one_client_flooding_leaves_the_limit_for_all_to_the_others(app: Applica
 async fn an_ipv6_client_is_counted_by_its_network(app: Application) {
     app.freeze_time();
     let report = |client: String| {
-        app.post("/api/csp-reports")
+        app.post("/csp-reports")
             .header("x-forwarded-for", client)
             .header("content-type", "application/csp-report")
             .body(REPORT_URI)
@@ -146,13 +143,13 @@ async fn an_ipv6_client_is_counted_by_its_network(app: Application) {
 async fn a_flood_of_reports_is_throttled(app: Application) {
     app.freeze_time();
     for _ in 0..60 {
-        app.post("/api/csp-reports")
+        app.post("/csp-reports")
             .header("content-type", "application/csp-report")
             .body(REPORT_URI)
             .await
             .assert_no_content();
     }
-    app.post("/api/csp-reports")
+    app.post("/csp-reports")
         .header("content-type", "application/csp-report")
         .body(REPORT_URI)
         .await
@@ -170,9 +167,39 @@ async fn without_reporting_there_is_no_address_and_no_report_directive(app: Appl
             .contains("report-")
     );
     response.assert_header_missing("reporting-endpoints");
-    app.post("/api/csp-reports")
+    app.post("/csp-reports")
         .header("content-type", "application/csp-report")
         .body(REPORT_URI)
         .await
         .assert_not_found();
+}
+
+/// An application whose own frontend uses the session on the `api` routes.
+fn with_a_stateful_api() -> Application {
+    common::configure(SecurityHeadersServiceProvider::new().report_violations())
+        .with_middleware(|middleware, _| {
+            middleware.stateful_api();
+        })
+        .with_routing(|routing, _| {
+            routing.api(|route| {
+                route.post("/echo", async || "echo");
+            });
+        })
+        .create()
+}
+
+// The browser sends the session's cookie along, but no CSRF token, and names no site where a page isn't on HTTPS or
+// localhost. The test client calls every request same-origin unless told otherwise.
+#[laravel::test(app = with_a_stateful_api)]
+async fn a_visitor_with_a_session_may_report_without_a_csrf_token(app: Application) {
+    let post = |path: &str| {
+        app.post(path)
+            .header("cookie", "laravel_session=any")
+            .header("sec-fetch-site", "none")
+            .header("content-type", "application/csp-report")
+            .body(REPORT_URI)
+    };
+
+    post("/api/echo").await.assert_forbidden();
+    post("/csp-reports").await.assert_no_content();
 }
