@@ -18,7 +18,7 @@
 # Requirements
 
 - Rust 1.99 or newer
-- `laravel-rust` 0.5
+- `laravel-rust` 0.7
 - No database.
 
 # 1. Install
