@@ -4,6 +4,46 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.6.0 – 2026-12-27
+
+The package runs on `laravel-rust` 0.7.
+
+### Added
+
+- Images and fonts may come from the origin of `ASSET_URL`, which laravel-rust 0.7 links the built files at. The strict
+  policy blocked them there. Scripts and stylesheets already loaded, by their nonce.
+
+### Fixed
+
+- A visitor with a session may report violations in an application with `stateful_api()`. A browser reports without a
+  CSRF token, so over plain HTTP, where it doesn't say which site the request comes from, the report was refused with
+  `403`.
+
+### Changed
+
+- **Breaking:** the report address is `POST /csp-reports`, outside the middleware groups, and no longer below the prefix
+  of the `api` group.
+- **Breaking:** `SecurityHeadersConfig` is `#[non_exhaustive]`, so a new setting no longer breaks an application. Read
+  and change its fields as before; only a struct literal or an exhaustive pattern no longer compiles.
+
+### Documentation
+
+- The guide says what a CDN has to answer with for the browser to use fonts, scripts and images from it.
+
+### Upgrading
+
+This release requires laravel-rust 0.7: upgrade the application first, as its `docs/upgrade.md` describes, and raise this
+dependency to `0.6` in the same step.
+
+- With `report_violations()`, the report address moves from `/api/csp-reports` to `/csp-reports`. Browsers read it from
+  the policy, so pages need nothing. Change a test, a proxy rule or a rate limit that names the old address, and run
+  `laravel wayfinder:generate` if you use laravel-rust-wayfinder. Middleware you added to the `api` group no longer runs
+  on it.
+- With `ASSET_URL`, remove the `Source::host(..)` you may have added for it to `img-src` and `font-src`.
+
+The package has no tables and no `:ui` command, and its one route takes no parameter, so no table and no parameter gets
+another name.
+
 ## 0.5.1 – 2026-12-24
 
 ### Changed
