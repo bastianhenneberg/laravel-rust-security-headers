@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.6.1 – 2026-12-29
+
+### Added
+
+- The application warns in the log at start when no policy can name the origin of `ASSET_URL`, such as an IPv6 address.
+  Browsers blocked the images and fonts from there, and nothing said why.
+
 ## 0.6.0 – 2026-12-27
 
 The package runs on `laravel-rust` 0.7.
