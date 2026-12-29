@@ -8,7 +8,7 @@ use laravel::http::middleware::{LimitBody, Throttle};
 use crate::config::SecurityHeadersConfig;
 use crate::headers::{CrossOriginOpenerPolicy, CrossOriginResourcePolicy, PermissionsPolicy, ReferrerPolicy};
 use crate::middleware::{AddSecurityHeaders, NoStore, Settings};
-use crate::policy::ContentSecurityPolicy;
+use crate::policy::{ContentSecurityPolicy, Source};
 use crate::reports;
 
 /// The largest report body the report address reads. A browser's report is about a kilobyte.
@@ -204,6 +204,13 @@ impl ServiceProvider for SecurityHeadersServiceProvider {
         let config = app.config().section::<SecurityHeadersConfig>();
         if let Some(warning) = config.warning(app.config().app.env.is_production()) {
             tracing::warn!("{warning}");
+        }
+        let asset_url = app.config().app.asset_url.as_deref().unwrap_or_default();
+        if Source::of_assets(asset_url).is_err() {
+            tracing::warn!(
+                "A Content Security Policy can't name the origin of ASSET_URL, so browsers block the images and fonts \
+                 from there. Use a host name, as in https://cdn.example.com."
+            );
         }
 
         std::future::ready(self.check(config))

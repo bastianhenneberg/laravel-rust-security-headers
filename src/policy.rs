@@ -94,6 +94,10 @@ pub enum Source {
     Sha256(String),
 }
 
+/// `ASSET_URL` has an origin that isn't a host source of the CSP grammar, such as an IPv6 address.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct UnnamedOrigin;
+
 impl Source {
     /// A host the directive allows, such as `https://cdn.example.com` or `https://*.example.com:8443/assets/`.
     ///
@@ -111,10 +115,15 @@ impl Source {
         Self::Sha256(hash.into())
     }
 
-    /// The origin of `asset_url`, the `ASSET_URL` that built files are linked at. `None` for a path on the own origin,
-    /// and for a host a policy can't name.
-    pub(crate) fn of_assets(asset_url: &str) -> Option<Self> {
-        let (scheme, rest) = asset_url.split_once("//")?;
+    /// The origin of `asset_url`, the `ASSET_URL` that built files are linked at; `None` for a path on the own origin.
+    ///
+    /// # Errors
+    ///
+    /// When a policy can't name the origin.
+    pub(crate) fn of_assets(asset_url: &str) -> Result<Option<Self>, UnnamedOrigin> {
+        let Some((scheme, rest)) = asset_url.split_once("//") else {
+            return Ok(None);
+        };
         let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
         let origin = if scheme.is_empty() {
             Self::host(host)
@@ -122,7 +131,11 @@ impl Source {
             Self::host(format!("{scheme}//{host}"))
         };
 
-        origin.check().is_ok().then_some(origin)
+        // The reason names the address, which may hold a password.
+        if origin.check().is_err() {
+            return Err(UnnamedOrigin);
+        }
+        Ok(Some(origin))
     }
 
     pub(crate) fn check(&self) -> Result<(), String> {
@@ -363,10 +376,19 @@ mod tests {
             ("//cdn.example.com/app", Some("cdn.example.com")),
             ("/assets", None),
             ("", None),
-            ("https://", None),
-            ("https://cdn.example.com;script-src", None),
         ] {
-            assert_eq!(Source::of_assets(asset_url), origin.map(Source::host), "{asset_url}");
+            assert_eq!(
+                Source::of_assets(asset_url),
+                Ok(origin.map(Source::host)),
+                "{asset_url}"
+            );
+        }
+        for asset_url in [
+            "https://",
+            "https://cdn.example.com;script-src",
+            "http://[::1]:9000/app",
+        ] {
+            assert_eq!(Source::of_assets(asset_url), Err(UnnamedOrigin), "{asset_url}");
         }
     }
 

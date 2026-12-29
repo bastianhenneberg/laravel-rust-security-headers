@@ -160,7 +160,8 @@ trusts what it loads.
 
 With `ASSET_URL=https://cdn.example.com`, `vite(..)` links the built files there. Its origin then joins `img-src` and
 `font-src`, in every policy that allows `'self'` there. Scripts and stylesheets need nothing: their tags carry the nonce.
-Allow other files from there yourself, such as videos with `Directive::MediaSrc`.
+Allow other files from there yourself, such as videos with `Directive::MediaSrc`. A policy can name a host, but no IPv6
+address: with one in `ASSET_URL` the application warns in the log at start, as browsers then block images and fonts.
 
 The browser also asks the CDN. It has to answer with `Access-Control-Allow-Origin` for your application, or module scripts
 and fonts don't load. If it fetches the files from your application, it may pass on this package's

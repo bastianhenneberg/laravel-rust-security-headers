@@ -63,7 +63,8 @@ impl AddSecurityHeaders {
             _ => None,
         };
 
-        let assets = settings.asset_url.and_then(Source::of_assets);
+        // The provider warns about an origin no policy can name.
+        let assets = settings.asset_url.and_then(|url| Source::of_assets(url).ok().flatten());
         let with_assets = |policy: &ContentSecurityPolicy| match &assets {
             Some(assets) => policy.with_assets_from(assets),
             None => policy.clone(),
