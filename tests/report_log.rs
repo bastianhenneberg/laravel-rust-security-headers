@@ -1,4 +1,5 @@
-//! What the report address writes to the log. In a file of its own, as the log's subscriber counts for the whole process.
+//! What the report address writes to the log. In a file of its own, as the log's subscriber counts for the whole
+//! process.
 
 #![cfg(test)]
 
